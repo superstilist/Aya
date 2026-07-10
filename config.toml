@@ -1,0 +1,178 @@
+# Aya Personality System - Configuration
+# Hot-reloaded: changes take effect immediately
+
+[general]
+character_name = "Aya"
+character_nickname = "aya"
+hazyain_name = "superstilist"
+hazyain_nickname = "hazyain"
+language = "en"
+
+[llm]
+provider = "lmstudio"
+endpoint = "http://localhost:1234/v1"
+model = "google/gemma-4-e4b"
+api_key = "lm-studio"
+temperature = 0.7
+max_tokens = 4096
+top_p = 0.95
+frequency_penalty = 0.1
+presence_penalty = 0.1
+
+[fallback_providers.ollama]
+enabled = false
+endpoint = "http://localhost:11434/v1"
+model = "qwen3:8b"
+api_key = "ollama"
+
+[fallback_providers.openai]
+enabled = false
+endpoint = "https://api.openai.com/v1"
+model = "gpt-4o-mini"
+api_key = ""
+
+[llm_embedding]
+provider = "lmstudio"
+endpoint = "http://localhost:1234/v1"
+model = "nomic-embed-text-v1.5"
+api_key = "lm-studio"
+
+[diary]
+trigger_tokens = 40000
+embedding_dim = 768
+save_path = "data/diary"
+max_relevant_entries = 5
+
+[working_memory]
+save_path = "data/working_memory.md"
+
+[anti_repeat]
+enabled = true
+trigger_max = 0.95
+trigger_avg = 0.85
+max_consecutive_repeats = 3
+
+[typo_simulation]
+enabled = true
+probability = 0.02
+
+[proactive]
+enabled = true
+interval_minutes = 0.05
+skip_chance = 0.5
+
+
+# ---------------------------------------------------------------------------
+# Proactive Initiative — "what do you want to do?" autonomy loop
+# A short-cycle timer (separate from the slow [proactive] reflection). On every
+# tick Aya is shown a menu of candidate plans ("guesses") and manually picks
+# one to execute: write diary, write to user, read all dialog, or multi-step
+# plans like read news -> write diary -> write to user.
+# ---------------------------------------------------------------------------
+[proactive_initiative]
+enabled = true
+interval_seconds = 30
+skip_chance = 0.2
+respect_sleep = true
+news_topic = "the latest AI and technology news"
+
+[random_sleep]
+enabled = true
+sleep_chance = 0.01
+min_minutes = 15
+max_minutes = 120
+
+[typing_delay]
+enabled = true
+words_per_minute = 130
+base_delay_ms = 500
+
+[tool_reminder]
+enabled = true
+probability = 0.02
+
+[message_splitting]
+enabled = true
+max_messages = 5
+max_chars_per_message = 200
+
+[telegram]
+enabled = true
+bot_token = "8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA"
+owner_chat_id = ""
+lockdown = "EVERYONE"
+
+[telegram.allowed_users]
+
+[logging]
+level = "INFO"
+file = "data/aya.log"
+
+# ---------------------------------------------------------------------------
+# People in Aya's life
+# hazyain = the owner (renamed from kuni's "papik"). li = another person Aya knows.
+# Add more [[people]]-style entries by extending the [people] table below.
+# ---------------------------------------------------------------------------
+[people.hazyain]
+name = "superstilist"
+nickname = "hazyain"
+role = "owner"
+
+
+# ---------------------------------------------------------------------------
+# Capability toggles (mirror kuni's capability flags)
+# ---------------------------------------------------------------------------
+[capabilities]
+take_photo = false
+record_voice = false
+vision = false
+hearing = false
+use_stickers = false
+web_search = false
+react = true
+forward = true
+edit = true
+delete = true
+
+# ---------------------------------------------------------------------------
+# Vision (image understanding) backend - used by #take_photo self-check & stickers
+# ---------------------------------------------------------------------------
+[vision]
+provider = "lmstudio"
+endpoint = "http://localhost:1234/v1"
+model = "local-vision-model"
+api_key = "lm-studio"
+
+# ---------------------------------------------------------------------------
+# Text-to-speech backend for #record_voice (none | openai | elevenlabs)
+# ---------------------------------------------------------------------------
+[tts]
+provider = "none"
+endpoint = "https://api.openai.com/v1"
+model = "gpt-4o-mini-tts"
+voice = "nova"
+api_key = ""
+
+# ---------------------------------------------------------------------------
+# Stable Diffusion (AUTOMATIC1111) backend for #take_photo
+# ---------------------------------------------------------------------------
+[image]
+enabled = false
+endpoint = "http://localhost:7860"
+save_path = "data/gallery"
+
+# ---------------------------------------------------------------------------
+# Web search backend for #web_search
+# ---------------------------------------------------------------------------
+[web_search]
+enabled = false
+provider = "duckduckgo"
+endpoint = "http://localhost:1234/v1"
+model = "local-model"
+api_key = "lm-studio"
+
+
+[debounce]
+enabled = true
+seconds = 3
+

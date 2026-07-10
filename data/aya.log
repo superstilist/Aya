@@ -1,0 +1,62 @@
+2026-07-10 21:02:09,124 [aya.prompts] INFO: All prompts loaded
+2026-07-10 21:02:09,124 [aya.app] INFO: Initializing Aya...
+2026-07-10 21:02:09,669 [httpx] INFO: HTTP Request: GET http://localhost:1234/v1/models "HTTP/1.1 200 OK"
+2026-07-10 21:02:09,670 [aya.chat] INFO: Provider available: lmstudio (http://localhost:1234/v1)
+2026-07-10 21:02:09,671 [aya.diary] INFO: Loaded 0 diary entries
+2026-07-10 21:02:09,679 [aya.tools] INFO: Built tool registry with 5 tools: ['ask', 'react', 'forward_message', 'edit_message', 'delete_message']
+2026-07-10 21:02:09,679 [aya.app] INFO: Aya initialized. Active provider: lmstudio
+2026-07-10 21:02:09,679 [aya.app] INFO: Diary entries: 0
+2026-07-10 21:02:09,679 [aya.app] INFO: Tools: ['ask', 'react', 'forward_message', 'edit_message', 'delete_message']
+2026-07-10 21:02:10,200 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/setMyCommands "HTTP/1.1 200 OK"
+2026-07-10 21:02:10,201 [aya.telegram] INFO: Telegram bot initialized
+2026-07-10 21:02:10,201 [aya.tools] INFO: Built tool registry with 5 tools: ['ask', 'react', 'forward_message', 'edit_message', 'delete_message']
+2026-07-10 21:02:10,201 [aya.telegram] INFO: Starting Telegram bot...
+2026-07-10 21:02:10,226 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/getMe "HTTP/1.1 200 OK"
+2026-07-10 21:02:10,227 [telegram.ext.Application] INFO: Application started
+2026-07-10 21:02:10,252 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/deleteWebhook "HTTP/1.1 200 OK"
+2026-07-10 21:02:10,253 [aya.telegram] INFO: Telegram bot is running!
+2026-07-10 21:02:15,811 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/getUpdates "HTTP/1.1 200 OK"
+2026-07-10 21:02:15,812 [aya.telegram] INFO: Message from Superstilist1 (7987358570): hello
+2026-07-10 21:02:15,911 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/sendChatAction "HTTP/1.1 200 OK"
+2026-07-10 21:02:18,934 [asyncio] ERROR: Task exception was never retrieved
+future: <Task finished name='Task-11' coro=<TelegramBot._process_debounced() done, defined at C:\Users\superstilist\PycharmProjects\Aya\src\telegram_client.py:282> exception=AttributeError("'TelegramBot' object has no attribute '_active_requests'")>
+Traceback (most recent call last):
+  File "C:\Users\superstilist\PycharmProjects\Aya\src\telegram_client.py", line 287, in _process_debounced
+    self._active_requests += 1
+    ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'TelegramBot' object has no attribute '_active_requests'
+2026-07-10 21:02:25,843 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/getUpdates "HTTP/1.1 200 OK"
+2026-07-10 21:02:32,513 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/getUpdates "HTTP/1.1 200 OK"
+2026-07-10 21:02:32,514 [telegram.ext.Application] INFO: Application is stopping. This might take a moment.
+2026-07-10 21:02:32,514 [telegram.ext.Application] INFO: Application.stop() complete
+2026-07-10 21:12:08,921 [aya.prompts] INFO: All prompts loaded
+2026-07-10 21:12:08,921 [aya.app] INFO: Initializing Aya...
+2026-07-10 21:12:09,440 [httpx] INFO: HTTP Request: GET http://localhost:1234/v1/models "HTTP/1.1 200 OK"
+2026-07-10 21:12:09,441 [aya.chat] INFO: Provider available: lmstudio (http://localhost:1234/v1)
+2026-07-10 21:12:09,441 [aya.diary] INFO: Loaded 0 diary entries
+2026-07-10 21:12:09,444 [aya.tools] INFO: Built tool registry with 5 tools: ['ask', 'react', 'forward_message', 'edit_message', 'delete_message']
+2026-07-10 21:12:09,444 [aya.app] INFO: Aya initialized. Active provider: lmstudio
+2026-07-10 21:12:09,444 [aya.app] INFO: Diary entries: 0
+2026-07-10 21:12:09,444 [aya.app] INFO: Tools: ['ask', 'react', 'forward_message', 'edit_message', 'delete_message']
+2026-07-10 21:12:09,955 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/setMyCommands "HTTP/1.1 200 OK"
+2026-07-10 21:12:09,956 [aya.telegram] INFO: Telegram bot initialized
+2026-07-10 21:12:09,956 [aya.tools] INFO: Built tool registry with 5 tools: ['ask', 'react', 'forward_message', 'edit_message', 'delete_message']
+2026-07-10 21:12:09,956 [aya.telegram] INFO: Starting Telegram bot...
+2026-07-10 21:12:09,981 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/getMe "HTTP/1.1 200 OK"
+2026-07-10 21:12:09,982 [telegram.ext.Application] INFO: Application started
+2026-07-10 21:12:10,013 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/deleteWebhook "HTTP/1.1 200 OK"
+2026-07-10 21:12:10,013 [aya.telegram] INFO: Telegram bot is running!
+2026-07-10 21:12:14,067 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/getUpdates "HTTP/1.1 200 OK"
+2026-07-10 21:12:14,068 [aya.telegram] INFO: Message from Superstilist1 (7987358570): hello
+2026-07-10 21:12:14,105 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/sendChatAction "HTTP/1.1 200 OK"
+2026-07-10 21:12:17,118 [asyncio] ERROR: Task exception was never retrieved
+future: <Task finished name='Task-11' coro=<TelegramBot._process_debounced() done, defined at C:\Users\superstilist\PycharmProjects\Aya\src\telegram_client.py:282> exception=AttributeError("'TelegramBot' object has no attribute '_active_requests'")>
+Traceback (most recent call last):
+  File "C:\Users\superstilist\PycharmProjects\Aya\src\telegram_client.py", line 287, in _process_debounced
+    self._active_requests += 1
+    ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'TelegramBot' object has no attribute '_active_requests'
+2026-07-10 21:12:24,102 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/getUpdates "HTTP/1.1 200 OK"
+2026-07-10 21:12:29,076 [httpx] INFO: HTTP Request: POST https://api.telegram.org/bot8602326691:AAGAJkR54-R4Hrp9hH7JN9uGHQOMACJ5MZA/getUpdates "HTTP/1.1 200 OK"
+2026-07-10 21:12:29,077 [telegram.ext.Application] INFO: Application is stopping. This might take a moment.
+2026-07-10 21:12:29,077 [telegram.ext.Application] INFO: Application.stop() complete
