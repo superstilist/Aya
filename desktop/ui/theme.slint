@@ -1,0 +1,430 @@
+import { TextEdit, ScrollView } from "std-widgets.slint";
+
+export global Theme {
+    // Google Material Design 3 Dark + Antigravity Obsidian Tonal System
+    out property <color> bg-shell: #0f1115;              // Outer chrome & navigation rail (Surface)
+    out property <color> bg-canvas: #07080b;             // Deep obsidian inset workspace (Surface Dim)
+    out property <color> bg-header: #0b0d11;             // Subtle top strip
+    out property <color> bg-surface: #13161c;            // MD3 Surface Container Low
+    out property <color> bg-surface-2: #191d25;          // MD3 Surface Container
+    out property <color> bg-surface-3: #222732;          // MD3 Surface Container High
+    out property <color> bg-surface-4: #2a303d;          // MD3 Surface Container Highest
+    out property <color> bg-code: #0a0c10;               // Monospace code & terminal well
+    out property <color> bg-user-bubble: #1a1f29;        // Tonal user message container
+    out property <color> bg-primary-container: #182b49;  // MD3 Primary Container (tonal Google blue)
+    out property <color> bg-danger-soft: #2b1418;        // MD3 Error Container
+    out property <color> bg-amber-soft: #261d0f;         // MD3 Warning Container
+
+    // Tonal Hairline Borders & MD3 Outline Tokens
+    out property <color> border-subtle: #1b1f27;
+    out property <color> border-default: #262b36;
+    out property <color> border-bright: #384050;
+    out property <color> border-focus: #a8c7fa;          // MD3 Primary Focus Outline
+
+    // Typography Colors (WCAG AA+ on obsidian)
+    out property <color> text-primary: #eceff4;
+    out property <color> text-secondary: #adb4c0;
+    out property <color> text-muted: #7f8796;
+    out property <color> text-on-primary: #090b0f;
+    out property <color> text-on-primary-container: #d3e3fd;
+
+    // MD3 & Antigravity Accents
+    out property <color> primary-fill: #edf1f7;          // Crisp Antigravity CTA fill
+    out property <color> primary-hover: #ffffff;
+    out property <color> accent: #a8c7fa;                // Google MD3 Dark Primary Blue
+    out property <color> accent-soft: #a8c7fa1f;
+    out property <color> cyan: #7fcfff;
+    out property <color> violet: #d0bcff;                // MD3 Tertiary
+    out property <color> emerald: #6dd58c;               // MD3 Green
+    out property <color> amber: #f5c26b;                 // MD3 Amber
+    out property <color> rose: #f28b82;                  // MD3 Error
+
+    // Luminous Antigravity Arch Mark & Rail Gradients
+    out property <brush> mark-gradient: @linear-gradient(180deg, #353b4a 0%, #161920 100%);
+    out property <brush> hero-gradient: @linear-gradient(180deg, #a8c7fa44 0%, #2a303d 55%, #14171d 100%);
+    out property <brush> rail-gradient: @linear-gradient(180deg, #101216 0%, #0d0f13 100%);
+
+    out property <string> mono-font: "Cascadia Code";
+    out property <length> radius-sm: 8px;
+    out property <length> radius-md: 12px;
+    out property <length> radius-lg: 16px;
+    out property <length> radius-xl: 20px;
+}
+
+export component AyaBadge inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.text-secondary;
+
+    horizontal-stretch: 0;
+    background: tone.with-alpha(0.13);
+    border-color: tone.with-alpha(0.30);
+    border-width: 1px;
+    border-radius: 11px;
+    height: 22px;
+
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: root.tone;
+            font-size: 11px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component AyaButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    in property <bool> tonal: false;
+    in property <bool> danger: false;
+    in property <bool> ghost: false;
+    in property <bool> pill: false;
+    in property <bool> enabled: true;
+    in property <length> min-h: 32px;
+    callback clicked();
+
+    height: root.min-h;
+    horizontal-stretch: 0;
+    border-radius: root.pill ? root.min-h / 2 : Theme.radius-md;
+    opacity: root.enabled ? 1.0 : 0.42;
+
+    background: !root.enabled ? Theme.bg-surface-2
+        : root.primary ? (ta.pressed ? #d7dde8 : ta.has-hover ? Theme.primary-hover : Theme.primary-fill)
+        : root.tonal ? (ta.pressed ? #1f3559 : ta.has-hover ? #21385e : Theme.bg-primary-container)
+        : root.danger ? (ta.pressed ? Theme.rose.with-alpha(0.24) : ta.has-hover ? Theme.rose.with-alpha(0.18) : Theme.rose.with-alpha(0.09))
+        : root.ghost ? (ta.pressed ? Theme.bg-surface-3 : ta.has-hover ? Theme.bg-surface-2 : transparent)
+        : (ta.pressed ? Theme.bg-surface-2 : ta.has-hover ? Theme.bg-surface-3 : Theme.bg-surface-2);
+
+    border-width: root.primary ? 0px : 1px;
+    border-color: root.danger ? Theme.rose.with-alpha(0.42)
+        : root.tonal ? Theme.accent.with-alpha(0.35)
+        : root.ghost ? (ta.has-hover ? Theme.border-default : transparent)
+        : (ta.has-hover ? Theme.border-bright : Theme.border-default);
+
+    animate background { duration: 130ms; easing: ease-out; }
+    animate border-color { duration: 130ms; easing: ease-out; }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: root.ghost ? 9px : 13px;
+        padding-right: root.ghost ? 9px : 13px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: root.primary ? Theme.text-on-primary
+                : root.tonal ? Theme.text-on-primary-container
+                : root.danger ? Theme.rose
+                : root.ghost && !ta.has-hover ? Theme.text-secondary
+                : Theme.text-primary;
+            font-size: 12px;
+            font-weight: root.primary || root.tonal ? 600 : 500;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component AyaPillButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <color> tone: Theme.accent;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 28px;
+    horizontal-stretch: 0;
+    border-radius: 14px;
+    opacity: root.enabled ? 1.0 : 0.42;
+    background: root.active ? root.tone.with-alpha(0.16)
+        : ta.has-hover ? Theme.bg-surface-3 : transparent;
+    border-width: 1px;
+    border-color: root.active ? root.tone.with-alpha(0.45)
+        : ta.has-hover ? Theme.border-default : transparent;
+
+    animate background { duration: 130ms; easing: ease-out; }
+    animate border-color { duration: 130ms; easing: ease-out; }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: root.active ? root.tone : (ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+            font-size: 11.5px;
+            font-weight: root.active ? 600 : 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component AyaInputBox inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> password: false;
+    in property <bool> monospace: false;
+    in property <bool> read-only: false;
+    in property <length> box-height: 34px;
+    callback accepted();
+    callback edited(string);
+
+    height: root.box-height;
+    background: input.has-focus ? Theme.bg-surface : Theme.bg-code;
+    border-radius: Theme.radius-md;
+    border-width: input.has-focus ? 1.5px : 1px;
+    border-color: input.has-focus ? Theme.border-focus : Theme.border-default;
+
+    animate border-color { duration: 130ms; easing: ease-out; }
+    animate background { duration: 130ms; easing: ease-out; }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: stretch;
+
+        Rectangle {
+            background: transparent;
+            if root.text == "" && root.placeholder != "": Text {
+                text: root.placeholder;
+                color: Theme.text-muted;
+                font-size: 12.5px;
+                font-family: root.monospace ? Theme.mono-font : "";
+                vertical-alignment: center;
+                x: 0px;
+                width: parent.width;
+                overflow: elide;
+            }
+            input := TextInput {
+                text <=> root.text;
+                color: Theme.text-primary;
+                font-size: 12.5px;
+                font-family: root.monospace ? Theme.mono-font : "";
+                input-type: root.password ? InputType.password : InputType.text;
+                read-only: root.read-only;
+                single-line: true;
+                vertical-alignment: center;
+                selection-background-color: Theme.accent.with-alpha(0.32);
+                selection-foreground-color: Theme.text-primary;
+                accepted => { root.accepted(); }
+                edited => { root.edited(self.text); }
+            }
+        }
+    }
+}
+
+export component AyaTextArea inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    in property <bool> monospace: false;
+    in property <length> box-height: 90px;
+
+    height: root.box-height;
+    background: editor.has-focus ? Theme.bg-surface : Theme.bg-code;
+    border-radius: Theme.radius-md;
+    border-width: editor.has-focus ? 1.5px : 1px;
+    border-color: editor.has-focus ? Theme.border-focus : Theme.border-default;
+
+    animate border-color { duration: 130ms; easing: ease-out; }
+    animate background { duration: 130ms; easing: ease-out; }
+
+    editor := TextEdit {
+        x: 4px;
+        y: 4px;
+        width: parent.width - 8px;
+        height: parent.height - 8px;
+        text <=> root.text;
+        font-size: 12.5px;
+        wrap: word-wrap;
+        enabled: root.enabled;
+    }
+
+    if root.text == "" && root.placeholder != "": Text {
+        x: 12px;
+        y: 10px;
+        width: parent.width - 24px;
+        text: root.placeholder;
+        color: Theme.text-muted;
+        font-size: 12.5px;
+        font-family: root.monospace ? Theme.mono-font : "";
+        wrap: word-wrap;
+    }
+}
+
+export component AyaSelect inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index: 0;
+    in property <bool> quiet: false;
+    in property <bool> open-upwards: false;
+    in property <length> min-h: 28px;
+    in property <length> menu-width: 220px;
+    callback selected(int);
+
+    private property <length> popup-h: min(root.model.length * 32px + 10px, 266px);
+
+    height: root.min-h;
+    horizontal-stretch: 0;
+    border-radius: root.quiet ? 14px : Theme.radius-md;
+    background: ta.has-hover ? Theme.bg-surface-3 : (root.quiet ? transparent : Theme.bg-surface-2);
+    border-width: root.quiet ? (ta.has-hover ? 1px : 0px) : 1px;
+    border-color: ta.has-hover ? Theme.border-bright : Theme.border-default;
+    animate background { duration: 120ms; easing: ease-out; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { menu-popup.show(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 9px;
+        spacing: 6px;
+        Text {
+            text: root.model.length > 0 && root.current-index >= 0 && root.current-index < root.model.length
+                ? root.model[root.current-index]
+                : "Select…";
+            color: root.quiet ? Theme.text-secondary : Theme.text-primary;
+            font-size: 12px;
+            font-weight: 500;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Rectangle {
+            width: 11px;
+            height: 11px;
+            y: (parent.height - self.height) / 2;
+            background: transparent;
+            Path {
+                width: parent.width;
+                height: parent.height;
+                stroke: Theme.text-muted;
+                stroke-width: 1.8px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+                fill: transparent;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 6 9 L 12 15 L 18 9";
+            }
+        }
+    }
+
+    menu-popup := PopupWindow {
+        x: 0px;
+        y: root.open-upwards ? -(root.popup-h + 6px) : root.height + 4px;
+        width: max(root.width, root.menu-width);
+        height: root.popup-h;
+        close-policy: close-on-click-outside;
+
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: Theme.bg-surface-2;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.border-bright;
+            drop-shadow-blur: 18px;
+            drop-shadow-color: #00000090;
+            drop-shadow-offset-y: 6px;
+            clip: true;
+
+            ScrollView {
+                width: parent.width;
+                height: parent.height;
+                VerticalLayout {
+                    padding: 5px;
+                    spacing: 2px;
+                    alignment: start;
+                    for item[idx] in root.model: Rectangle {
+                        height: 30px;
+                        border-radius: Theme.radius-sm;
+                        background: idx == root.current-index ? Theme.bg-primary-container
+                            : item-ta.has-hover ? Theme.bg-surface-3 : transparent;
+                        item-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.current-index = idx;
+                                root.selected(idx);
+                                menu-popup.close();
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 8px;
+                            Text {
+                                text: item;
+                                color: idx == root.current-index ? Theme.text-on-primary-container : Theme.text-primary;
+                                font-size: 12px;
+                                font-weight: idx == root.current-index ? 600 : 400;
+                                overflow: elide;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            if idx == root.current-index: Text {
+                                text: "✓";
+                                color: Theme.accent;
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AyaCard inherits Rectangle {
+    in property <color> accent-border: Theme.border-subtle;
+    background: Theme.bg-surface;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: root.accent-border;
+}
+
+export component AyaIconButton inherits Rectangle {
+    in property <length> size: 24px;
+    in property <bool> danger: false;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: root.size;
+    height: root.size;
+    horizontal-stretch: 0;
+    border-radius: root.size / 2;
+    opacity: root.enabled ? (ta.has-hover || root.active ? 1.0 : 0.65) : 0.35;
+    background: root.active ? Theme.bg-primary-container
+        : root.danger && ta.has-hover ? Theme.rose.with-alpha(0.16)
+        : ta.has-hover ? Theme.bg-surface-3 : transparent;
+    animate background { duration: 110ms; easing: ease-out; }
+    animate opacity { duration: 110ms; easing: ease-out; }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    @children
+}

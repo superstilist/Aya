@@ -1,0 +1,516 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, AyaInputBox } from "theme.slint";
+import {
+    ChatIcon, CodeIcon, MemoryIcon, TelegramIcon, SystemIcon,
+    PlusIcon, SearchIcon, CloseIcon, EditIcon, CheckIcon, TrashIcon
+} from "icons.slint";
+import { SessionItem } from "types.slint";
+
+component RailMenuItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <int> icon-kind: 0; // 0=chat, 1=code, 2=memory, 3=telegram, 4=system
+    in property <int> badge-count: 0;
+    in property <bool> show-dot: false;
+    in property <color> dot-color: Theme.emerald;
+    callback clicked();
+
+    height: 34px;
+    border-radius: 17px; // MD3 Navigation Drawer active indicator pill
+    background: root.active ? Theme.bg-primary-container
+        : ta.has-hover ? Theme.bg-surface-2 : transparent;
+    animate background { duration: 120ms; easing: ease-out; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+
+        Rectangle {
+            width: 15px;
+            height: 15px;
+            y: (parent.height - self.height) / 2;
+            background: transparent;
+            if root.icon-kind == 0: ChatIcon {
+                icon-size: 14px;
+                icon-color: root.active ? Theme.accent : (ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+            }
+            if root.icon-kind == 1: CodeIcon {
+                icon-size: 14px;
+                icon-color: root.active ? Theme.accent : (ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+            }
+            if root.icon-kind == 2: MemoryIcon {
+                icon-size: 14px;
+                icon-color: root.active ? Theme.accent : (ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+            }
+            if root.icon-kind == 3: TelegramIcon {
+                icon-size: 14px;
+                icon-color: root.active ? Theme.accent : (ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+            }
+            if root.icon-kind == 4: SystemIcon {
+                icon-size: 14px;
+                icon-color: root.active ? Theme.accent : (ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: root.active ? Theme.text-on-primary-container : (ta.has-hover ? Theme.text-primary : Theme.text-secondary);
+            font-size: 12.5px;
+            font-weight: root.active ? 600 : 500;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+
+        if root.badge-count > 0: Rectangle {
+            height: 18px;
+            min-width: 18px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 9px;
+            background: Theme.amber;
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                Text {
+                    text: root.badge-count;
+                    color: Theme.text-on-primary;
+                    font-size: 10.5px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        if root.show-dot: Rectangle {
+            width: 7px;
+            height: 7px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 3.5px;
+            background: root.dot-color;
+        }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <bool> open: true;
+    in property <int> active-nav: 0; // 0=Chat, 1=Memory, 2=Telegram, 3=System, 4=Code
+    in property <int> pending-perm-count: 0;
+    in property <bool> core-online: false;
+    in-out property <string> session-filter;
+    in-out property <string> rename-buf;
+    in-out property <bool> search-open: false;
+    in property <[SessionItem]> sessions;
+
+    callback new-chat();
+    callback select-nav(int);
+    callback select-session(string);
+    callback start-rename(string, string);
+    callback commit-rename(string, string);
+    callback cancel-rename();
+    callback request-delete-session(string, int);
+    callback confirm-delete-session(string);
+    callback cancel-delete-session();
+
+    width: root.open ? 252px : 0px;
+    clip: true;
+    background: Theme.bg-shell;
+    animate width { duration: 170ms; easing: ease-out; }
+
+    VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 2px;
+        padding-bottom: 10px;
+        spacing: 8px;
+        width: 252px;
+        height: parent.height;
+
+        // "+ New Conversation" MD3 Tonal Action Pill (Antigravity signature)
+        Rectangle {
+            height: 36px;
+            border-radius: 12px;
+            background: new-ta.pressed ? Theme.bg-surface-3 : (new-ta.has-hover ? Theme.bg-surface-3 : Theme.bg-surface-2);
+            border-width: 1px;
+            border-color: new-ta.has-hover ? Theme.border-bright : Theme.border-default;
+            animate background { duration: 120ms; easing: ease-out; }
+            animate border-color { duration: 120ms; easing: ease-out; }
+
+            new-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.new-chat(); }
+            }
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                PlusIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon-size: 13px;
+                    icon-color: Theme.text-primary;
+                }
+                Text {
+                    text: "New Conversation";
+                    color: Theme.text-primary;
+                    font-size: 12.5px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: "^N";
+                    color: Theme.text-muted;
+                    font-size: 10.5px;
+                    font-family: Theme.mono-font;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Flat Workspace Utility Nav (MD3 Navigation Drawer Pills)
+        VerticalLayout {
+            spacing: 2px;
+            RailMenuItem {
+                label: "Code Harness";
+                icon-kind: 1;
+                active: root.active-nav == 4;
+                clicked => { root.select-nav(4); }
+            }
+            RailMenuItem {
+                label: "Memory & 3D";
+                icon-kind: 2;
+                active: root.active-nav == 1;
+                clicked => { root.select-nav(1); }
+            }
+            RailMenuItem {
+                label: "Telegram";
+                icon-kind: 3;
+                active: root.active-nav == 2;
+                clicked => { root.select-nav(2); }
+            }
+            if root.pending-perm-count > 0: RailMenuItem {
+                label: "Approvals";
+                icon-kind: 0;
+                active: root.active-nav == 0;
+                badge-count: root.pending-perm-count;
+                clicked => { root.select-nav(0); }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        // Conversations Section Header + subtle search toggle
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 4px;
+            Text {
+                text: "Conversations";
+                color: Theme.text-muted;
+                font-size: 11.5px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 6px;
+                background: stog-ta.has-hover || root.search-open ? Theme.bg-surface-2 : transparent;
+                animate background { duration: 110ms; easing: ease-out; }
+                stog-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.search-open = !root.search-open;
+                        if !root.search-open {
+                            root.session-filter = "";
+                        }
+                    }
+                }
+                SearchIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon-size: 12px;
+                    icon-color: root.search-open ? Theme.accent : Theme.text-muted;
+                }
+            }
+        }
+
+        if root.search-open || root.session-filter != "": Rectangle {
+            height: 30px;
+            background: search-in.has-focus ? Theme.bg-surface : Theme.bg-code;
+            border-radius: 8px;
+            border-width: search-in.has-focus ? 1.5px : 1px;
+            border-color: search-in.has-focus ? Theme.border-focus : Theme.border-subtle;
+            animate border-color { duration: 110ms; easing: ease-out; }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 6px;
+                spacing: 6px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    if root.session-filter == "": Text {
+                        text: "Filter conversations…";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                    search-in := TextInput {
+                        text <=> root.session-filter;
+                        color: Theme.text-primary;
+                        font-size: 12px;
+                        single-line: true;
+                        vertical-alignment: center;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                }
+                if root.session-filter != "": Rectangle {
+                    width: 20px;
+                    height: 20px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 5px;
+                    background: clr-ta.has-hover ? Theme.bg-surface-3 : transparent;
+                    clr-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.session-filter = ""; }
+                    }
+                    CloseIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon-size: 10px;
+                    }
+                }
+            }
+        }
+
+        // Ultra-Clean Conversation Timeline
+        sb-scroll := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: sb-scroll.visible-width;
+                spacing: 2px;
+                alignment: start;
+
+                if root.sessions.length == 0: Text {
+                    text: "No conversations.";
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                }
+
+                for s in root.sessions: Rectangle {
+                    height: 30px;
+                    border-radius: 9px;
+                    background: s.renaming || s.confirm-delete ? Theme.bg-surface-2 : transparent;
+
+                    if s.renaming: HorizontalLayout {
+                        width: 100%;
+                        height: 100%;
+                        padding: 2px;
+                        spacing: 4px;
+                        AyaInputBox {
+                            horizontal-stretch: 1;
+                            box-height: 26px;
+                            text <=> root.rename-buf;
+                            accepted => { root.commit-rename(s.id, root.rename-buf); }
+                        }
+                        Rectangle {
+                            width: 24px;
+                            height: 26px;
+                            border-radius: 6px;
+                            background: Theme.bg-primary-container;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.commit-rename(s.id, root.rename-buf); }
+                            }
+                            CheckIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                icon-size: 11px;
+                                icon-color: Theme.accent;
+                            }
+                        }
+                        Rectangle {
+                            width: 24px;
+                            height: 26px;
+                            border-radius: 6px;
+                            background: Theme.bg-surface-3;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.cancel-rename(); }
+                            }
+                            CloseIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                icon-size: 9px;
+                            }
+                        }
+                    }
+
+                    if !s.renaming && s.confirm-delete: HorizontalLayout {
+                        width: 100%;
+                        height: 100%;
+                        padding-left: 10px;
+                        padding-right: 4px;
+                        spacing: 4px;
+                        Text {
+                            text: "Delete chat?";
+                            color: Theme.rose;
+                            font-size: 11.5px;
+                            font-weight: 500;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Rectangle {
+                            width: 34px;
+                            height: 22px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 6px;
+                            background: Theme.rose.with-alpha(0.22);
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.confirm-delete-session(s.id); }
+                            }
+                            Text {
+                                text: "Yes";
+                                color: Theme.rose;
+                                font-size: 10.5px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            width: 28px;
+                            height: 22px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 6px;
+                            background: Theme.bg-surface-3;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.cancel-delete-session(); }
+                            }
+                            Text {
+                                text: "No";
+                                color: Theme.text-secondary;
+                                font-size: 10.5px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    if !s.renaming && !s.confirm-delete: Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: 9px;
+                        background: s.active ? Theme.bg-surface-2
+                            : row-ta.has-hover ? Theme.bg-surface : transparent;
+                        border-width: 1px;
+                        border-color: s.active ? Theme.border-subtle : transparent;
+                        animate background { duration: 100ms; easing: ease-out; }
+
+                        row-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-session(s.id); }
+                            double-clicked => { root.start-rename(s.id, s.title); }
+                        }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 8px;
+                            spacing: 6px;
+
+                            Text {
+                                text: s.title;
+                                color: s.active ? Theme.text-primary
+                                    : row-ta.has-hover ? Theme.text-primary : #c3c8d4;
+                                font-size: 12px;
+                                font-weight: s.active ? 500 : 400;
+                                overflow: elide;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+
+                            if s.age != "" && !row-ta.has-hover: Text {
+                                text: s.age;
+                                color: Theme.text-muted;
+                                font-size: 10.5px;
+                                vertical-alignment: center;
+                            }
+
+                            if s.active && !row-ta.has-hover: Rectangle {
+                                width: 6px;
+                                height: 6px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 3px;
+                                background: Theme.accent;
+                            }
+
+                            if row-ta.has-hover: HorizontalLayout {
+                                spacing: 2px;
+                                Rectangle {
+                                    width: 22px;
+                                    height: 22px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 6px;
+                                    background: ren-ta.has-hover ? Theme.bg-surface-3 : transparent;
+                                    ren-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.start-rename(s.id, s.title); }
+                                    }
+                                    EditIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon-size: 10.5px;
+                                        icon-color: ren-ta.has-hover ? Theme.text-primary : Theme.text-secondary;
+                                    }
+                                }
+                                Rectangle {
+                                    width: 22px;
+                                    height: 22px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 6px;
+                                    background: del-ta.has-hover ? Theme.rose.with-alpha(0.18) : transparent;
+                                    del-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.request-delete-session(s.id, s.msg-count); }
+                                    }
+                                    TrashIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon-size: 10.5px;
+                                        icon-color: del-ta.has-hover ? Theme.rose : Theme.text-secondary;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        // Bottom Settings Row (matches Antigravity footer)
+        RailMenuItem {
+            label: "Settings";
+            icon-kind: 4;
+            active: root.active-nav == 3;
+            show-dot: true;
+            dot-color: root.core-online ? Theme.emerald : Theme.rose;
+            clicked => { root.select-nav(3); }
+        }
+    }
+}

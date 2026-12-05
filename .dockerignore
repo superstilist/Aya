@@ -1,0 +1,23 @@
+.git/
+.idea/
+.venv/
+venv/
+.env
+sessions/
+data/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest_tmp/
+tests/
+harness/target/
+harness/web/node_modules/
+harness/web/dist/
+desktop/target/
+target/
+*.log
+# Host browser profiles: a running Chrome/Edge writes here constantly, which
+# makes the build context unstable (and huge) if it is ever included.
+.aya_host_browser/
+.host_browser_profile/
+.aya_camoufox/

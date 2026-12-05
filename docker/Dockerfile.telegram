@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# tdjson (TDLib) needs libstdc++6; ffmpeg handles voice notes/video duration.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+    libstdc++6 ca-certificates ffmpeg fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --default-timeout=120 --retries 5 -r requirements.txt
+
+COPY . .
+
+RUN mkdir -p /app/data /app/sessions
+
+EXPOSE 8083
+
+# Override with `python -m aya.telegram` for one-time interactive login.
+CMD ["python", "-m", "aya.telegram.service"]

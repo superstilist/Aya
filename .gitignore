@@ -1,0 +1,35 @@
+# Editor
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+*.local
+
+# Private TDLib session databases
+sessions/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.pytest_tmp/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Runtime data (diary, media, caches, vector index, Telegram state)
+data/
+harness/target/
+desktop/target/
+target/
+harness/web/node_modules/
+harness/web/dist/
+.aya_camoufox/
+.aya_host_browser/
+.host_browser_profile/
+*.log

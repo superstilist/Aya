@@ -1,0 +1,800 @@
+import { Theme } from "theme.slint";
+import { ArchMarkIcon, SidebarIcon, ArrowLeftIcon, ArrowRightIcon, SearchIcon } from "icons.slint";
+import { Sidebar } from "sidebar.slint";
+import { ChatView } from "chat_view.slint";
+import { MemoryView } from "memory_view.slint";
+import { TelegramView } from "telegram_view.slint";
+import { SystemView } from "system_view.slint";
+import { HarnessView } from "harness_view.slint";
+import {
+    ChatMsgItem, ContextTurnItem, DiaryEntryItem, GrantUiItem, GraphNeighborItem,
+    HarnessDiffFile, HarnessFeedItem, HarnessRunItem, MdBlock, PermissionItem,
+    SessionItem, StateKvItem
+} from "types.slint";
+
+export {
+    SessionItem, MdBlock, ChatMsgItem, PermissionItem, DiaryEntryItem,
+    StateKvItem, ContextTurnItem, GraphNeighborItem, GrantUiItem,
+    HarnessRunItem, HarnessFeedItem, HarnessDiffFile
+}
+
+export component MainWindow inherits Window {
+    title: "Aya";
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 820px;
+    min-height: 560px;
+    background: Theme.bg-shell;
+
+    // Global App Navigation & Shell
+    in-out property <int> active-nav: 0; // 0=Chat, 1=Memory, 2=Telegram, 3=System, 4=Code
+    in-out property <bool> sidebar-open: true;
+    in-out property <bool> sidebar-search-open: false;
+    in-out property <string> session-filter;
+    in-out property <string> rename-buf;
+    in property <[SessionItem]> sessions;
+    in property <int> pending-perm-count: 0;
+    in property <bool> core-online: false;
+    in property <string> active-model-label: "Aya Online";
+    in property <string> greeting-name;
+    in property <string> repo-label: "Aya";
+
+    // Chat View State
+    in property <string> session-title: "New chat";
+    in property <int> msg-count: 0;
+    in property <bool> confirm-clear: false;
+    in property <bool> exported-recent: false;
+    in property <bool> stream-mode: false;
+    in property <[string]> model-choices: ["Auto (Aya Router)"];
+    in-out property <int> selected-model-idx: 0;
+    in property <string> api-url;
+    in property <string> status-error;
+    in property <bool> diary-ok: false;
+    in property <string> vector-backend;
+    in property <bool> voice-configured: false;
+    in property <string> mood-summary;
+    in property <[ChatMsgItem]> messages;
+    in property <[MdBlock]> streaming-blocks;
+    in property <string> streaming-raw;
+    in property <bool> chat-busy: false;
+    in property <string> chat-error;
+    in property <[PermissionItem]> pending-permissions;
+    in-out property <string> draft;
+    in-out property <string> edit-msg-buf;
+
+    // Memory View State
+    in-out property <int> memory-sub-tab: 0;
+    in-out property <string> ask-question;
+    in property <string> ask-answer;
+    in property <[string]> ask-sources;
+    in property <bool> ask-busy: false;
+    in-out property <string> diary-new-title;
+    in-out property <string> diary-new-text;
+    in-out property <int> diary-new-type-idx: 0;
+    in property <bool> diary-busy: false;
+    in property <string> diary-notice;
+    in-out property <string> diary-search-query;
+    in-out property <string> diary-filter;
+    in-out property <string> diary-type-filter: "";
+    in property <[DiaryEntryItem]> diary-entries;
+    in-out property <string> wm-nickname;
+    in property <string> wm-known-nicknames;
+    in property <string> wm-location;
+    in-out property <string> wm-tasks;
+    in-out property <string> wm-goals;
+    in property <string> wm-last-updated;
+    in property <string> state-last-updated;
+    in-out property <bool> show-raw-state-json: false;
+    in-out property <string> state-emotional-json;
+    in-out property <string> state-physical-json;
+    in property <[StateKvItem]> emotional-items;
+    in property <[StateKvItem]> physical-items;
+    in-out property <string> new-emo-key;
+    in-out property <string> new-phy-key;
+    in-out property <bool> show-raw-context-json: false;
+    in property <string> wm-recent-preview;
+    in property <string> wm-actions-preview;
+    in property <[ContextTurnItem]> recent-turns;
+    in property <bool> wm-busy: false;
+    in property <string> wm-notice;
+    in-out property <string> graph-filter;
+    in-out property <string> graph-type-filter: "";
+    in-out property <bool> graph-auto-rotate: false;
+    in property <bool> graph-busy: false;
+    in property <string> graph-stats: "0 nodes · 0 edges";
+    in property <image> graph-image;
+    in property <string> graph-hover-tip;
+    in property <bool> has-selected-node: false;
+    in property <string> selected-node-kind;
+    in property <string> selected-node-id;
+    in property <string> selected-node-text;
+    in property <[GraphNeighborItem]> selected-neighbors;
+
+    // Telegram View State
+    in property <bool> tg-busy: false;
+    in-out property <string> tg-mute-minutes: "60";
+    in-out property <string> tg-target-input;
+    in property <[string]> tg-allowlist;
+    in-out property <string> tg-code-input;
+    in-out property <string> tg-pass-input;
+    in property <string> tg-output: "Ready.";
+    in-out property <string> tg-instant-target: "owner";
+    in property <string> tg-instant-output;
+
+    // System View State
+    in property <string> core-status: "offline";
+    in property <string> provider;
+    in property <string> model;
+    in property <string> uptime-str;
+    in property <string> info-json;
+    in-out property <bool> show-raw-info: false;
+    in-out property <string> sys-api-url;
+    in-out property <string> sys-api-key;
+    in-out property <string> sys-harness-url;
+    in-out property <bool> show-api-key: false;
+    in-out property <string> system-prompt;
+    in property <string> system-prompt-stats;
+    in property <bool> system-prompt-busy: false;
+    in property <string> system-prompt-notice;
+    in property <string> voice-endpoint;
+    in property <bool> voice-busy: false;
+    in-out property <string> voice-tts-text;
+    in-out property <string> voice-tts-name;
+    in-out property <string> voice-img-prompt;
+    in-out property <string> voice-audio-path;
+    in property <string> voice-output;
+    in property <[GrantUiItem]> grants;
+    in property <bool> grants-busy: false;
+    in property <string> grants-error;
+    in-out property <string> cli-input;
+    in property <string> cli-output: "Ready. Type /help for commands.";
+    in property <bool> cli-busy: false;
+
+    // Harness View State
+    in property <bool> harness-online: false;
+    in property <string> repo-branch;
+    in property <string> repo-path;
+    in-out property <int> harness-sub-tab: 0;
+    in property <[HarnessRunItem]> harness-runs;
+    in property <string> harness-selected-run-id;
+    in property <string> harness-selected-run-status;
+    in property <[HarnessFeedItem]> harness-feed;
+    in property <bool> harness-run-active: false;
+    in property <bool> harness-busy: false;
+    in property <string> harness-error;
+    in-out property <string> harness-task-draft;
+    in-out property <int> harness-mode-idx: 0;
+    in-out property <int> harness-perm-idx: 0;
+    in property <[HarnessDiffFile]> harness-diff-files;
+    in property <string> harness-diff-text;
+    in-out property <string> harness-file-query;
+    in property <[string]> harness-file-results;
+    in property <string> harness-opened-file-path;
+    in property <string> harness-opened-file-content;
+    in-out property <string> harness-term-cmd;
+    in-out property <string> harness-term-workdir;
+    in property <string> harness-term-output;
+
+    // Callbacks
+    callback tick-poll();
+    callback new-chat();
+    callback select-nav(int);
+    callback select-session(string);
+    callback start-rename(string, string);
+    callback commit-rename(string, string);
+    callback cancel-rename();
+    callback request-delete-session(string, int);
+    callback confirm-delete-session(string);
+    callback cancel-delete-session();
+    callback session-filter-changed(string);
+    callback refresh-status();
+    callback toggle-sidebar();
+
+    // Chat callbacks
+    callback set-stream-mode(bool);
+    callback model-changed(int);
+    callback export-markdown();
+    callback request-clear();
+    callback confirm-clear-chat();
+    callback cancel-clear-chat();
+    callback send-prompt(string);
+    callback cancel-chat();
+    callback copy-message(int, string);
+    callback copy-code-block(int, int, string);
+    callback start-edit-message(int, string);
+    callback commit-edit-message(int, string);
+    callback cancel-edit-message();
+    callback delete-message(int);
+    callback retry-last();
+    callback speak-message(string);
+    callback dismiss-error();
+    callback decide-permission(string, string, string);
+
+    // Memory callbacks
+    callback switch-memory-sub(int);
+    callback ask-memory(string);
+    callback save-diary(string, string, int);
+    callback sleep-memory();
+    callback wake-memory();
+    callback rebuild-vectors();
+    callback dismiss-diary-notice();
+    callback semantic-search-diary(string);
+    callback load-all-diary();
+    callback set-diary-type-filter(string);
+    callback diary-filter-changed(string);
+    callback request-delete-diary(string);
+    callback confirm-delete-diary(string);
+    callback cancel-delete-diary();
+    callback reload-working();
+    callback save-working();
+    callback toggle-raw-state();
+    callback update-emotion(int, float);
+    callback remove-emotion(int);
+    callback add-emotion(string);
+    callback update-physical(int, float);
+    callback remove-physical(int);
+    callback add-physical(string);
+    callback reload-graph();
+    callback rebuild-graph();
+    callback reset-graph-view();
+    callback set-graph-type-filter(string);
+    callback graph-filter-changed(string);
+    callback graph-drag(float, float);
+    callback graph-zoom(float);
+    callback graph-click(float, float, float, float);
+    callback graph-hover(float, float, float, float);
+    callback select-graph-node(int);
+    callback close-graph-node();
+
+    // Telegram callbacks
+    callback sync-allowlist();
+    callback run-tg-cmd(string);
+    callback allow-target(string);
+    callback deny-target(string);
+    callback mute-minutes(string);
+    callback submit-code(string);
+    callback submit-pass(string);
+    callback copy-text(string);
+    callback load-instant(string);
+    callback clear-instant(string);
+
+    // System callbacks
+    callback save-and-test();
+    callback load-prompt();
+    callback save-prompt(string);
+    callback speak-tts(string, string);
+    callback generate-image(string);
+    callback transcribe-audio(string);
+    callback refresh-grants();
+    callback run-cli(string);
+    callback clear-cli();
+
+    // Harness callbacks
+    callback refresh-harness();
+    callback new-harness-run();
+    callback select-harness-run(string);
+    callback send-harness-task(string, int, int);
+    callback break-harness-run(string);
+    callback switch-harness-sub(int);
+    callback accept-harness-diff(string);
+    callback reject-harness-diff(string);
+    callback accept-all-harness-diff();
+    callback search-harness-files(string);
+    callback open-harness-file(string);
+    callback run-harness-terminal(string, string);
+    callback clear-harness-terminal();
+
+    // Global Keyboard Shortcuts (capture-key-pressed intercepts even inside TextEdit/TextInput)
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        capture-key-pressed(event) => {
+            if event.modifiers.control && event.text == "n" {
+                root.new-chat();
+                return accept;
+            }
+            if event.modifiers.control && event.text == "b" {
+                root.toggle-sidebar();
+                return accept;
+            }
+            if event.modifiers.control && event.text == "k" {
+                root.sidebar-open = true;
+                root.sidebar-search-open = !root.sidebar-search-open;
+                return accept;
+            }
+            if event.modifiers.control && event.text == "1" {
+                root.select-nav(0);
+                return accept;
+            }
+            if event.modifiers.control && event.text == "2" {
+                root.select-nav(1);
+                return accept;
+            }
+            if event.modifiers.control && event.text == "3" {
+                root.select-nav(2);
+                return accept;
+            }
+            if event.modifiers.control && event.text == "4" {
+                root.select-nav(3);
+                return accept;
+            }
+            if event.modifiers.control && event.text == "5" {
+                root.select-nav(4);
+                return accept;
+            }
+            if event.modifiers.control && event.text == Key.Return && root.active-nav == 0 && !root.chat-busy && root.draft != "" {
+                root.send-prompt(root.draft);
+                root.draft = "";
+                return accept;
+            }
+            if event.text == Key.Escape {
+                if root.active-nav == 0 && root.chat-busy {
+                    root.cancel-chat();
+                    return accept;
+                }
+                if root.sidebar-search-open {
+                    root.sidebar-search-open = false;
+                    root.session-filter = "";
+                    return accept;
+                }
+                if root.confirm-clear {
+                    root.cancel-clear-chat();
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            spacing: 0px;
+
+            // Minimal Antigravity Top Chrome Bar
+            Rectangle {
+                height: 38px;
+                background: Theme.bg-shell;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 4px;
+
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 8px;
+                        background: logo-ta.has-hover ? Theme.bg-surface-2 : transparent;
+                        animate background { duration: 110ms; easing: ease-out; }
+                        logo-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-nav(0); }
+                        }
+                        ArchMarkIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon-size: 16px;
+                            icon-color: Theme.text-primary;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 8px;
+                        background: sb-ta.has-hover ? Theme.bg-surface-2 : (root.sidebar-open ? Theme.bg-surface.with-alpha(0.5) : transparent);
+                        animate background { duration: 110ms; easing: ease-out; }
+                        sb-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.toggle-sidebar(); }
+                        }
+                        SidebarIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon-size: 13px;
+                            icon-color: root.sidebar-open ? Theme.text-primary : Theme.text-secondary;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 26px;
+                        height: 28px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 8px;
+                        background: back-ta.has-hover ? Theme.bg-surface-2 : transparent;
+                        animate background { duration: 110ms; easing: ease-out; }
+                        back-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-nav(0); }
+                        }
+                        ArrowLeftIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon-size: 12px;
+                            icon-color: root.active-nav != 0 ? Theme.text-secondary : Theme.text-muted;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 26px;
+                        height: 28px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 8px;
+                        background: fwd-ta.has-hover ? Theme.bg-surface-2 : transparent;
+                        animate background { duration: 110ms; easing: ease-out; }
+                        fwd-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-nav(4); }
+                        }
+                        ArrowRightIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon-size: 12px;
+                            icon-color: root.active-nav != 4 ? Theme.text-secondary : Theme.text-muted;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 8px;
+                        background: topsearch-ta.has-hover || root.sidebar-search-open ? Theme.bg-surface-2 : transparent;
+                        animate background { duration: 110ms; easing: ease-out; }
+                        topsearch-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.sidebar-open = true;
+                                root.sidebar-search-open = !root.sidebar-search-open;
+                            }
+                        }
+                        SearchIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon-size: 12px;
+                            icon-color: root.sidebar-search-open ? Theme.accent : Theme.text-secondary;
+                        }
+                    }
+
+                    Text {
+                        text: root.active-nav == 0 ? root.repo-label
+                            : root.active-nav == 1 ? "Memory"
+                            : root.active-nav == 2 ? "Telegram"
+                            : root.active-nav == 3 ? "Settings"
+                            : "Code Harness";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    // MD3 Tonal Status Pill on top-right
+                    Rectangle {
+                        height: 24px;
+                        horizontal-stretch: 0;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 12px;
+                        background: st-ta.has-hover ? Theme.bg-surface-2 : Theme.bg-surface;
+                        border-width: 1px;
+                        border-color: st-ta.has-hover ? Theme.border-default : Theme.border-subtle;
+                        animate background { duration: 110ms; easing: ease-out; }
+                        st-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.refresh-status(); }
+                        }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 6px;
+                            Rectangle {
+                                width: 6px;
+                                height: 6px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 3px;
+                                background: root.core-online ? Theme.emerald : Theme.rose;
+                            }
+                            Text {
+                                text: root.active-model-label;
+                                color: Theme.text-secondary;
+                                font-size: 11px;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 0px;
+
+                Sidebar {
+                    open: root.sidebar-open;
+                    active-nav: root.active-nav;
+                    pending-perm-count: root.pending-perm-count;
+                    core-online: root.core-online;
+                    session-filter <=> root.session-filter;
+                    rename-buf <=> root.rename-buf;
+                    search-open <=> root.sidebar-search-open;
+                    sessions: root.sessions;
+
+                    new-chat => { root.new-chat(); }
+                    select-nav(idx) => { root.select-nav(idx); }
+                    select-session(id) => { root.select-session(id); }
+                    start-rename(id, title) => { root.start-rename(id, title); }
+                    commit-rename(id, title) => { root.commit-rename(id, title); }
+                    cancel-rename => { root.cancel-rename(); }
+                    request-delete-session(id, cnt) => { root.request-delete-session(id, cnt); }
+                    confirm-delete-session(id) => { root.confirm-delete-session(id); }
+                    cancel-delete-session => { root.cancel-delete-session(); }
+                }
+
+                // Inset Rounded Main Canvas Container
+                Rectangle {
+                    horizontal-stretch: 1;
+                    clip: true;
+                    background: Theme.bg-shell;
+                    HorizontalLayout {
+                        width: 100%;
+                        height: 100%;
+                        padding-right: 8px;
+                        padding-bottom: 8px;
+
+                        if root.active-nav == 0: ChatView {
+                            horizontal-stretch: 1;
+                            session-title: root.session-title;
+                            msg-count: root.msg-count;
+                            confirm-clear: root.confirm-clear;
+                            exported-recent: root.exported-recent;
+                            stream-mode: root.stream-mode;
+                            model-choices: root.model-choices;
+                            selected-model-idx <=> root.selected-model-idx;
+                            core-online: root.core-online;
+                            api-url: root.api-url;
+                            status-error: root.status-error;
+                            voice-configured: root.voice-configured;
+                            greeting-name: root.greeting-name;
+                            repo-label: root.repo-label;
+                            branch-label: root.repo-branch;
+                            messages: root.messages;
+                            streaming-blocks: root.streaming-blocks;
+                            streaming-raw: root.streaming-raw;
+                            chat-busy: root.chat-busy;
+                            chat-error: root.chat-error;
+                            pending-permissions: root.pending-permissions;
+                            draft <=> root.draft;
+                            edit-msg-buf <=> root.edit-msg-buf;
+
+                            set-stream-mode(v) => { root.set-stream-mode(v); }
+                            model-changed(i) => { root.model-changed(i); }
+                            export-markdown => { root.export-markdown(); }
+                            request-clear => { root.request-clear(); }
+                            confirm-clear-chat => { root.confirm-clear-chat(); }
+                            cancel-clear-chat => { root.cancel-clear-chat(); }
+                            retry-connection => { root.refresh-status(); }
+                            open-system => { root.select-nav(3); }
+                            open-harness => { root.select-nav(4); }
+                            send-prompt(t) => { root.send-prompt(t); }
+                            cancel-chat => { root.cancel-chat(); }
+                            copy-message(i, t) => { root.copy-message(i, t); }
+                            copy-code-block(mi, bi, c) => { root.copy-code-block(mi, bi, c); }
+                            start-edit-message(i, t) => { root.start-edit-message(i, t); }
+                            commit-edit-message(i, t) => { root.commit-edit-message(i, t); }
+                            cancel-edit-message => { root.cancel-edit-message(); }
+                            delete-message(i) => { root.delete-message(i); }
+                            retry-last => { root.retry-last(); }
+                            speak-message(t) => { root.speak-message(t); }
+                            dismiss-error => { root.dismiss-error(); }
+                            decide-permission(pid, dec, sc) => { root.decide-permission(pid, dec, sc); }
+                        }
+
+                        if root.active-nav == 1: MemoryView {
+                            horizontal-stretch: 1;
+                            sub-tab <=> root.memory-sub-tab;
+                            ask-question <=> root.ask-question;
+                            ask-answer: root.ask-answer;
+                            ask-sources: root.ask-sources;
+                            ask-busy: root.ask-busy;
+                            diary-new-title <=> root.diary-new-title;
+                            diary-new-text <=> root.diary-new-text;
+                            diary-new-type-idx <=> root.diary-new-type-idx;
+                            diary-busy: root.diary-busy;
+                            diary-notice: root.diary-notice;
+                            diary-search-query <=> root.diary-search-query;
+                            diary-filter <=> root.diary-filter;
+                            diary-type-filter <=> root.diary-type-filter;
+                            diary-entries: root.diary-entries;
+                            wm-nickname <=> root.wm-nickname;
+                            wm-known-nicknames: root.wm-known-nicknames;
+                            wm-location: root.wm-location;
+                            wm-tasks <=> root.wm-tasks;
+                            wm-goals <=> root.wm-goals;
+                            wm-last-updated: root.wm-last-updated;
+                            state-last-updated: root.state-last-updated;
+                            show-raw-state-json <=> root.show-raw-state-json;
+                            state-emotional-json <=> root.state-emotional-json;
+                            state-physical-json <=> root.state-physical-json;
+                            emotional-items: root.emotional-items;
+                            physical-items: root.physical-items;
+                            new-emo-key <=> root.new-emo-key;
+                            new-phy-key <=> root.new-phy-key;
+                            show-raw-context-json <=> root.show-raw-context-json;
+                            wm-recent-preview: root.wm-recent-preview;
+                            wm-actions-preview: root.wm-actions-preview;
+                            recent-turns: root.recent-turns;
+                            wm-busy: root.wm-busy;
+                            wm-notice: root.wm-notice;
+                            graph-filter <=> root.graph-filter;
+                            graph-type-filter <=> root.graph-type-filter;
+                            graph-auto-rotate <=> root.graph-auto-rotate;
+                            graph-busy: root.graph-busy;
+                            graph-stats: root.graph-stats;
+                            graph-image: root.graph-image;
+                            graph-hover-tip: root.graph-hover-tip;
+                            has-selected-node: root.has-selected-node;
+                            selected-node-kind: root.selected-node-kind;
+                            selected-node-id: root.selected-node-id;
+                            selected-node-text: root.selected-node-text;
+                            selected-neighbors: root.selected-neighbors;
+
+                            toggle-sidebar => { root.toggle-sidebar(); }
+                            switch-sub-tab(s) => { root.switch-memory-sub(s); }
+                            ask-memory(q) => { root.ask-memory(q); }
+                            save-diary(t, b, idx) => { root.save-diary(t, b, idx); }
+                            sleep-memory => { root.sleep-memory(); }
+                            wake-memory => { root.wake-memory(); }
+                            rebuild-vectors => { root.rebuild-vectors(); }
+                            dismiss-diary-notice => { root.dismiss-diary-notice(); }
+                            semantic-search-diary(q) => { root.semantic-search-diary(q); }
+                            load-all-diary => { root.load-all-diary(); }
+                            set-diary-type-filter(tf) => { root.set-diary-type-filter(tf); }
+                            diary-filter-changed(f) => { root.diary-filter-changed(f); }
+                            request-delete-diary(id) => { root.request-delete-diary(id); }
+                            confirm-delete-diary(id) => { root.confirm-delete-diary(id); }
+                            cancel-delete-diary => { root.cancel-delete-diary(); }
+                            reload-working => { root.reload-working(); }
+                            save-working => { root.save-working(); }
+                            toggle-raw-state => { root.toggle-raw-state(); }
+                            update-emotion(i, v) => { root.update-emotion(i, v); }
+                            remove-emotion(i) => { root.remove-emotion(i); }
+                            add-emotion(k) => { root.add-emotion(k); }
+                            update-physical(i, v) => { root.update-physical(i, v); }
+                            remove-physical(i) => { root.remove-physical(i); }
+                            add-physical(k) => { root.add-physical(k); }
+                            reload-graph => { root.reload-graph(); }
+                            rebuild-graph => { root.rebuild-graph(); }
+                            reset-graph-view => { root.reset-graph-view(); }
+                            set-graph-type-filter(gf) => { root.set-graph-type-filter(gf); }
+                            graph-filter-changed(f) => { root.graph-filter-changed(f); }
+                            graph-drag(dx, dy) => { root.graph-drag(dx, dy); }
+                            graph-zoom(d) => { root.graph-zoom(d); }
+                            graph-click(mx, my, w, h) => { root.graph-click(mx, my, w, h); }
+                            graph-hover(mx, my, w, h) => { root.graph-hover(mx, my, w, h); }
+                            select-graph-node(idx) => { root.select-graph-node(idx); }
+                            close-graph-node => { root.close-graph-node(); }
+                        }
+
+                        if root.active-nav == 2: TelegramView {
+                            horizontal-stretch: 1;
+                            tg-busy: root.tg-busy;
+                            tg-mute-minutes <=> root.tg-mute-minutes;
+                            tg-target-input <=> root.tg-target-input;
+                            tg-allowlist: root.tg-allowlist;
+                            tg-code-input <=> root.tg-code-input;
+                            tg-pass-input <=> root.tg-pass-input;
+                            tg-output: root.tg-output;
+                            tg-instant-target <=> root.tg-instant-target;
+                            tg-instant-output: root.tg-instant-output;
+
+                            toggle-sidebar => { root.toggle-sidebar(); }
+                            sync-allowlist => { root.sync-allowlist(); }
+                            run-tg-cmd(c) => { root.run-tg-cmd(c); }
+                            allow-target(t) => { root.allow-target(t); }
+                            deny-target(t) => { root.deny-target(t); }
+                            mute-minutes(m) => { root.mute-minutes(m); }
+                            submit-code(c) => { root.submit-code(c); }
+                            submit-pass(p) => { root.submit-pass(p); }
+                            copy-text(t) => { root.copy-text(t); }
+                            load-instant(t) => { root.load-instant(t); }
+                            clear-instant(t) => { root.clear-instant(t); }
+                        }
+
+                        if root.active-nav == 3: SystemView {
+                            horizontal-stretch: 1;
+                            core-online: root.core-online;
+                            core-status: root.core-status;
+                            status-error: root.status-error;
+                            provider: root.provider;
+                            model: root.model;
+                            diary-ok: root.diary-ok;
+                            vector-backend: root.vector-backend;
+                            uptime-str: root.uptime-str;
+                            info-json: root.info-json;
+                            show-raw-info <=> root.show-raw-info;
+                            api-url <=> root.sys-api-url;
+                            api-key <=> root.sys-api-key;
+                            harness-url <=> root.sys-harness-url;
+                            show-api-key <=> root.show-api-key;
+                            system-prompt <=> root.system-prompt;
+                            system-prompt-stats: root.system-prompt-stats;
+                            system-prompt-busy: root.system-prompt-busy;
+                            system-prompt-notice: root.system-prompt-notice;
+                            voice-configured: root.voice-configured;
+                            voice-endpoint: root.voice-endpoint;
+                            voice-busy: root.voice-busy;
+                            voice-tts-text <=> root.voice-tts-text;
+                            voice-tts-name <=> root.voice-tts-name;
+                            voice-img-prompt <=> root.voice-img-prompt;
+                            voice-audio-path <=> root.voice-audio-path;
+                            voice-output: root.voice-output;
+                            grants: root.grants;
+                            grants-busy: root.grants-busy;
+                            grants-error: root.grants-error;
+                            cli-input <=> root.cli-input;
+                            cli-output: root.cli-output;
+                            cli-busy: root.cli-busy;
+
+                            toggle-sidebar => { root.toggle-sidebar(); }
+                            save-and-test => { root.save-and-test(); }
+                            load-prompt => { root.load-prompt(); }
+                            save-prompt(p) => { root.save-prompt(p); }
+                            speak-tts(t, v) => { root.speak-tts(t, v); }
+                            generate-image(p) => { root.generate-image(p); }
+                            transcribe-audio(p) => { root.transcribe-audio(p); }
+                            refresh-grants => { root.refresh-grants(); }
+                            run-cli(c) => { root.run-cli(c); }
+                            clear-cli => { root.clear-cli(); }
+                            copy-text(t) => { root.copy-text(t); }
+                        }
+
+                        if root.active-nav == 4: HarnessView {
+                            horizontal-stretch: 1;
+                            harness-online: root.harness-online;
+                            harness-url: root.sys-harness-url;
+                            repo-branch: root.repo-branch;
+                            repo-path: root.repo-path;
+                            sub-tab <=> root.harness-sub-tab;
+                            runs: root.harness-runs;
+                            selected-run-id: root.harness-selected-run-id;
+                            selected-run-status: root.harness-selected-run-status;
+                            feed: root.harness-feed;
+                            run-active: root.harness-run-active;
+                            busy: root.harness-busy;
+                            error: root.harness-error;
+                            task-draft <=> root.harness-task-draft;
+                            mode-idx <=> root.harness-mode-idx;
+                            perm-idx <=> root.harness-perm-idx;
+                            diff-files: root.harness-diff-files;
+                            diff-text: root.harness-diff-text;
+                            file-query <=> root.harness-file-query;
+                            file-results: root.harness-file-results;
+                            opened-file-path: root.harness-opened-file-path;
+                            opened-file-content: root.harness-opened-file-content;
+                            term-cmd <=> root.harness-term-cmd;
+                            term-workdir <=> root.harness-term-workdir;
+                            term-output: root.harness-term-output;
+
+                            toggle-sidebar => { root.toggle-sidebar(); }
+                            refresh-harness => { root.refresh-harness(); }
+                            new-run => { root.new-harness-run(); }
+                            select-run(id) => { root.select-harness-run(id); }
+                            send-task(t, m, p) => { root.send-harness-task(t, m, p); }
+                            break-run(mode) => { root.break-harness-run(mode); }
+                            switch-sub-tab(s) => { root.switch-harness-sub(s); }
+                            accept-diff(p) => { root.accept-harness-diff(p); }
+                            reject-diff(p) => { root.reject-harness-diff(p); }
+                            accept-all-diff => { root.accept-all-harness-diff(); }
+                            search-files(q) => { root.search-harness-files(q); }
+                            open-file(p) => { root.open-harness-file(p); }
+                            run-terminal(c, w) => { root.run-harness-terminal(c, w); }
+                            clear-terminal => { root.clear-harness-terminal(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

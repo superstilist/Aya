@@ -1,0 +1,93 @@
+export struct SessionItem {
+    id: string,
+    title: string,
+    msg-count: int,
+    age: string,
+    active: bool,
+    renaming: bool,
+    confirm-delete: bool,
+}
+
+export struct MdBlock {
+    kind: string, // "h1", "h2", "h3", "p", "bullet", "num", "quote", "hr", "code"
+    text: string,
+    lang: string,
+    prefix: string,
+    copied: bool,
+}
+
+export struct ChatMsgItem {
+    idx: int,
+    is-user: bool,
+    content: string,
+    clock: string,
+    model: string,
+    copied: bool,
+    editing: bool,
+    can-retry: bool,
+    blocks: [MdBlock],
+}
+
+export struct PermissionItem {
+    permission-id: string,
+    run-id: string,
+    tool: string,
+    capability: string,
+    reason: string,
+}
+
+export struct DiaryEntryItem {
+    entry-id: string,
+    memory-type: string,
+    text: string,
+    usage-count: int,
+    score-text: string,
+    confirm-delete: bool,
+}
+
+export struct StateKvItem {
+    key: string,
+    value: float,
+}
+
+export struct ContextTurnItem {
+    role: string,
+    source: string,
+    timestamp: string,
+    content: string,
+}
+
+export struct GraphNeighborItem {
+    idx: int,
+    label: string,
+}
+
+export struct GrantUiItem {
+    id: string,
+    tool: string,
+    capability: string,
+    scope: string,
+    pattern: string,
+}
+
+export struct HarnessRunItem {
+    id: string,
+    task: string,
+    status: string,
+    age: string,
+    active: bool,
+}
+
+export struct HarnessFeedItem {
+    kind: string, // "user", "aya", "assistant", "tool"
+    title: string,
+    meta: string,
+    body: string,
+    tone: string, // "ok", "info", "warn", "err", "muted"
+}
+
+export struct HarnessDiffFile {
+    status: string,
+    path: string,
+    confirm-reject: bool,
+}

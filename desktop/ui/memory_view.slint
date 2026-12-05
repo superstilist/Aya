@@ -1,0 +1,957 @@
+import { ScrollView, Slider, CheckBox } from "std-widgets.slint";
+import { Theme, AyaBadge, AyaButton, AyaCard, AyaIconButton, AyaInputBox, AyaPillButton, AyaSelect, AyaTextArea } from "theme.slint";
+import { TrashIcon } from "icons.slint";
+import { ContextTurnItem, DiaryEntryItem, GraphNeighborItem, StateKvItem } from "types.slint";
+
+export component MemoryView inherits Rectangle {
+    in-out property <int> sub-tab: 0; // 0=Diary, 1=Working, 2=Graph3D
+
+    // Diary & Ask
+    in-out property <string> ask-question;
+    in property <string> ask-answer;
+    in property <[string]> ask-sources;
+    in property <bool> ask-busy: false;
+
+    in-out property <string> diary-new-title;
+    in-out property <string> diary-new-text;
+    in-out property <int> diary-new-type-idx: 0;
+    in property <bool> diary-busy: false;
+    in property <string> diary-notice;
+    in-out property <string> diary-search-query;
+    in-out property <string> diary-filter;
+    in-out property <string> diary-type-filter: "";
+    in property <[DiaryEntryItem]> diary-entries;
+
+    // Working Memory & State
+    in-out property <string> wm-nickname;
+    in property <string> wm-known-nicknames;
+    in property <string> wm-location;
+    in-out property <string> wm-tasks;
+    in-out property <string> wm-goals;
+    in property <string> wm-last-updated;
+    in property <string> state-last-updated;
+    in-out property <bool> show-raw-state-json: false;
+    in-out property <string> state-emotional-json;
+    in-out property <string> state-physical-json;
+    in property <[StateKvItem]> emotional-items;
+    in property <[StateKvItem]> physical-items;
+    in-out property <string> new-emo-key;
+    in-out property <string> new-phy-key;
+    in-out property <bool> show-raw-context-json: false;
+    in property <string> wm-recent-preview;
+    in property <string> wm-actions-preview;
+    in property <[ContextTurnItem]> recent-turns;
+    in property <bool> wm-busy: false;
+    in property <string> wm-notice;
+
+    // 3D Graph
+    in-out property <string> graph-filter;
+    in-out property <string> graph-type-filter: "";
+    in-out property <bool> graph-auto-rotate: false;
+    in property <bool> graph-busy: false;
+    in property <string> graph-stats: "0 nodes · 0 edges";
+    in property <image> graph-image;
+    in property <string> graph-hover-tip;
+    in property <bool> has-selected-node: false;
+    in property <string> selected-node-kind;
+    in property <string> selected-node-id;
+    in property <string> selected-node-text;
+    in property <[GraphNeighborItem]> selected-neighbors;
+
+    callback toggle-sidebar();
+    callback switch-sub-tab(int);
+    callback ask-memory(string);
+    callback save-diary(string, string, int);
+    callback sleep-memory();
+    callback wake-memory();
+    callback rebuild-vectors();
+    callback dismiss-diary-notice();
+    callback semantic-search-diary(string);
+    callback load-all-diary();
+    callback set-diary-type-filter(string);
+    callback diary-filter-changed(string);
+    callback request-delete-diary(string);
+    callback confirm-delete-diary(string);
+    callback cancel-delete-diary();
+
+    callback reload-working();
+    callback save-working();
+    callback toggle-raw-state();
+    callback update-emotion(int, float);
+    callback remove-emotion(int);
+    callback add-emotion(string);
+    callback update-physical(int, float);
+    callback remove-physical(int);
+    callback add-physical(string);
+
+    callback reload-graph();
+    callback rebuild-graph();
+    callback reset-graph-view();
+    callback set-graph-type-filter(string);
+    callback graph-filter-changed(string);
+    callback graph-drag(float, float);
+    callback graph-zoom(float);
+    callback graph-click(float, float, float, float);
+    callback graph-hover(float, float, float, float);
+    callback select-graph-node(int);
+    callback close-graph-node();
+
+    background: Theme.bg-canvas;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // Header Bar with MD3 Segmented Sub-Tab Switcher
+        Rectangle {
+            height: 48px;
+            background: Theme.bg-canvas;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                width: parent.width;
+                background: Theme.border-subtle;
+            }
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 12px;
+                alignment: start;
+
+                Text {
+                    text: "Memory & Knowledge";
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: Theme.bg-surface;
+                    border-width: 1px;
+                    border-color: Theme.border-subtle;
+                    HorizontalLayout {
+                        padding: 2px;
+                        spacing: 2px;
+                        AyaPillButton {
+                            label: "Diary & Ask";
+                            active: root.sub-tab == 0;
+                            tone: Theme.accent;
+                            clicked => { root.switch-sub-tab(0); }
+                        }
+                        AyaPillButton {
+                            label: "Working & State";
+                            active: root.sub-tab == 1;
+                            tone: Theme.accent;
+                            clicked => { root.switch-sub-tab(1); }
+                        }
+                        AyaPillButton {
+                            label: "3D Graph";
+                            active: root.sub-tab == 2;
+                            tone: Theme.accent;
+                            clicked => { root.switch-sub-tab(2); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // SUB-TAB 0: DIARY & ASK
+        if root.sub-tab == 0: VerticalLayout {
+            vertical-stretch: 1;
+            padding: 16px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                spacing: 12px;
+                // Left Card: Ask Aya's Memory
+                AyaCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Ask Aya's Memory";
+                                color: Theme.text-primary;
+                                font-size: 13.5px;
+                                font-weight: 700;
+                            }
+                            if root.ask-busy: AyaBadge {
+                                text: "Searching…";
+                                tone: Theme.cyan;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            AyaInputBox {
+                                horizontal-stretch: 1;
+                                text <=> root.ask-question;
+                                placeholder: "Ask a question across diary & Qdrant…";
+                                accepted => { root.ask-memory(root.ask-question); }
+                            }
+                            AyaButton {
+                                primary: true;
+                                label: "Ask";
+                                enabled: !root.ask-busy && root.ask-question != "";
+                                clicked => { root.ask-memory(root.ask-question); }
+                            }
+                        }
+                        if root.ask-answer != "": Rectangle {
+                            background: Theme.bg-surface-2;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 6px;
+                                Text {
+                                    text: root.ask-answer;
+                                    color: Theme.text-primary;
+                                    font-size: 12.5px;
+                                    wrap: word-wrap;
+                                }
+                                if root.ask-sources.length > 0: HorizontalLayout {
+                                    spacing: 6px;
+                                    Text {
+                                        text: "Sources:";
+                                        color: Theme.text-muted;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                    }
+                                    for src in root.ask-sources: AyaBadge {
+                                        text: src;
+                                        tone: Theme.cyan;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Right Card: Add Diary Entry & Vector Ops
+                AyaCard {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Add Diary Entry & Vector Ops";
+                                color: Theme.text-primary;
+                                font-size: 13.5px;
+                                font-weight: 700;
+                            }
+                            if root.diary-busy: AyaBadge {
+                                text: "Working…";
+                                tone: Theme.violet;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            AyaInputBox {
+                                horizontal-stretch: 1;
+                                text <=> root.diary-new-title;
+                                placeholder: "Title";
+                            }
+                            AyaSelect {
+                                width: 124px;
+                                min-h: 34px;
+                                menu-width: 150px;
+                                model: ["fact", "episodic", "reflection", "dialogue"];
+                                current-index <=> root.diary-new-type-idx;
+                            }
+                        }
+                        AyaTextArea {
+                            box-height: 62px;
+                            text <=> root.diary-new-text;
+                            placeholder: "Write memory note…";
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            AyaButton {
+                                primary: true;
+                                min-h: 30px;
+                                label: "Save Entry";
+                                enabled: !root.diary-busy && root.diary-new-text != "";
+                                clicked => {
+                                    root.save-diary(root.diary-new-title, root.diary-new-text, root.diary-new-type-idx);
+                                }
+                            }
+                            AyaButton {
+                                min-h: 30px;
+                                label: "Sleep";
+                                enabled: !root.diary-busy;
+                                clicked => { root.sleep-memory(); }
+                            }
+                            AyaButton {
+                                min-h: 30px;
+                                label: "Wake";
+                                enabled: !root.diary-busy;
+                                clicked => { root.wake-memory(); }
+                            }
+                            AyaButton {
+                                min-h: 30px;
+                                label: "Rebuild Vectors";
+                                enabled: !root.diary-busy;
+                                clicked => { root.rebuild-vectors(); }
+                            }
+                        }
+                        if root.diary-notice != "": Rectangle {
+                            background: Theme.bg-surface-2;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            HorizontalLayout {
+                                padding: 8px;
+                                spacing: 8px;
+                                Text {
+                                    text: root.diary-notice;
+                                    color: Theme.text-secondary;
+                                    font-size: 11.5px;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                                AyaButton {
+                                    min-h: 22px;
+                                    label: "×";
+                                    ghost: true;
+                                    clicked => { root.dismiss-diary-notice(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Filter & Semantic Search Strip (2 clean responsive rows)
+            VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: "Entries (" + root.diary-entries.length + ")";
+                        color: Theme.text-primary;
+                        font-size: 13px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    AyaInputBox {
+                        horizontal-stretch: 1;
+                        text <=> root.diary-search-query;
+                        placeholder: "Semantic search Qdrant…";
+                        accepted => { root.semantic-search-diary(root.diary-search-query); }
+                    }
+                    AyaButton {
+                        min-h: 34px;
+                        tonal: true;
+                        label: "Semantic Search";
+                        enabled: !root.diary-busy && root.diary-search-query != "";
+                        clicked => { root.semantic-search-diary(root.diary-search-query); }
+                    }
+                    AyaButton {
+                        min-h: 34px;
+                        label: "Load All";
+                        enabled: !root.diary-busy;
+                        clicked => { root.load-all-diary(); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    AyaInputBox {
+                        width: 210px;
+                        box-height: 30px;
+                        text <=> root.diary-filter;
+                        placeholder: "Filter loaded…";
+                        edited(t) => { root.diary-filter-changed(t); }
+                    }
+                    for tf in [
+                        { val: "", lbl: "All" },
+                        { val: "fact", lbl: "fact" },
+                        { val: "reflection", lbl: "reflection" },
+                        { val: "dialogue", lbl: "dialogue" },
+                        { val: "episodic", lbl: "episodic" },
+                    ]: AyaPillButton {
+                        y: (parent.height - self.height) / 2;
+                        label: tf.lbl;
+                        active: root.diary-type-filter == tf.val;
+                        tone: Theme.violet;
+                        clicked => { root.set-diary-type-filter(tf.val); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+
+            // Entries List
+            diary-scroll := ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: diary-scroll.visible-width;
+                    spacing: 8px;
+                    alignment: start;
+
+                    if root.diary-entries.length == 0: Text {
+                        text: root.diary-busy ? "Loading diary entries…" : "No diary entries match the current filter.";
+                        color: Theme.text-muted;
+                        font-size: 12.5px;
+                    }
+
+                    for entry in root.diary-entries: AyaCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                AyaBadge {
+                                    text: entry.memory-type;
+                                    tone: entry.memory-type == "fact" ? Theme.emerald
+                                        : entry.memory-type == "reflection" ? Theme.violet
+                                        : entry.memory-type == "dialogue" ? Theme.amber
+                                        : Theme.cyan;
+                                }
+                                Text {
+                                    text: entry.entry-id;
+                                    color: Theme.text-muted;
+                                    font-size: 11px;
+                                    font-family: Theme.mono-font;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: "used " + entry.usage-count;
+                                    color: Theme.text-secondary;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                }
+                                if entry.score-text != "": AyaBadge {
+                                    text: entry.score-text;
+                                    tone: Theme.accent;
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                if !entry.confirm-delete: AyaIconButton {
+                                    size: 24px;
+                                    danger: true;
+                                    clicked => { root.request-delete-diary(entry.entry-id); }
+                                    TrashIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon-size: 11.5px;
+                                        icon-color: Theme.text-muted;
+                                    }
+                                }
+                                if entry.confirm-delete: HorizontalLayout {
+                                    spacing: 4px;
+                                    AyaButton {
+                                        min-h: 24px;
+                                        pill: true;
+                                        label: "Confirm";
+                                        danger: true;
+                                        clicked => { root.confirm-delete-diary(entry.entry-id); }
+                                    }
+                                    AyaButton {
+                                        min-h: 24px;
+                                        pill: true;
+                                        ghost: true;
+                                        label: "Cancel";
+                                        clicked => { root.cancel-delete-diary(); }
+                                    }
+                                }
+                            }
+                            Text {
+                                text: entry.text;
+                                color: Theme.text-primary;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // SUB-TAB 1: WORKING MEMORY & STATE
+        if root.sub-tab == 1: VerticalLayout {
+            vertical-stretch: 1;
+            padding: 16px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                AyaButton {
+                    label: "Reload";
+                    enabled: !root.wm-busy;
+                    clicked => { root.reload-working(); }
+                }
+                AyaButton {
+                    primary: true;
+                    label: "Save Changes";
+                    enabled: !root.wm-busy;
+                    clicked => { root.save-working(); }
+                }
+                AyaPillButton {
+                    y: (parent.height - self.height) / 2;
+                    label: "Raw State JSON";
+                    active: root.show-raw-state-json;
+                    tone: Theme.cyan;
+                    clicked => { root.toggle-raw-state(); }
+                }
+                if root.wm-last-updated != "": Text {
+                    text: "updated: " + root.wm-last-updated;
+                    color: Theme.text-muted;
+                    font-size: 11.5px;
+                    vertical-alignment: center;
+                }
+                if root.wm-notice != "": Text {
+                    text: root.wm-notice;
+                    color: Theme.emerald;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+            }
+
+            wm-scroll := ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: wm-scroll.visible-width;
+                    spacing: 12px;
+                    alignment: start;
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        // Working Memory Card
+                        AyaCard {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 8px;
+                                Text {
+                                    text: "Working Memory";
+                                    color: Theme.text-primary;
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                }
+                                Text { text: "User nickname:"; color: Theme.text-secondary; font-size: 12px; }
+                                AyaInputBox { text <=> root.wm-nickname; }
+                                if root.wm-known-nicknames != "" || root.wm-location != "": Text {
+                                    text: "known: " + (root.wm-known-nicknames == "" ? "-" : root.wm-known-nicknames) + " · location: " + (root.wm-location == "" ? "-" : root.wm-location);
+                                    color: Theme.text-muted;
+                                    font-size: 11.5px;
+                                    wrap: word-wrap;
+                                }
+                                Text { text: "Tasks (one per line):"; color: Theme.text-secondary; font-size: 12px; }
+                                AyaTextArea {
+                                    box-height: 112px;
+                                    text <=> root.wm-tasks;
+                                    placeholder: "Active tasks…";
+                                }
+                                Text { text: "Current goals (one per line):"; color: Theme.text-secondary; font-size: 12px; }
+                                AyaTextArea {
+                                    box-height: 112px;
+                                    text <=> root.wm-goals;
+                                    placeholder: "Current goals…";
+                                }
+                            }
+                        }
+
+                        // Aya State Card
+                        AyaCard {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        text: "Aya State";
+                                        color: Theme.text-primary;
+                                        font-size: 14px;
+                                        font-weight: 700;
+                                    }
+                                    if root.state-last-updated != "": Text {
+                                        text: root.state-last-updated;
+                                        color: Theme.text-muted;
+                                        font-size: 11.5px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                if root.show-raw-state-json: VerticalLayout {
+                                    spacing: 8px;
+                                    Text { text: "Emotional State (JSON, 0.0–1.0)"; color: Theme.text-secondary; font-size: 12px; }
+                                    AyaTextArea {
+                                        box-height: 130px;
+                                        monospace: true;
+                                        text <=> root.state-emotional-json;
+                                    }
+                                    Text { text: "Physical State (JSON, 0.0–5.0)"; color: Theme.text-secondary; font-size: 12px; }
+                                    AyaTextArea {
+                                        box-height: 120px;
+                                        monospace: true;
+                                        text <=> root.state-physical-json;
+                                    }
+                                }
+
+                                if !root.show-raw-state-json: VerticalLayout {
+                                    spacing: 6px;
+                                    Text { text: "Emotional State (0.0 – 1.0)"; color: Theme.cyan; font-size: 12px; font-weight: 600; }
+                                    for item[idx] in root.emotional-items: HorizontalLayout {
+                                        spacing: 8px;
+                                        Text {
+                                            width: 105px;
+                                            text: item.key;
+                                            color: Theme.text-primary;
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                        Slider {
+                                            horizontal-stretch: 1;
+                                            minimum: 0.0;
+                                            maximum: 1.0;
+                                            value: item.value;
+                                            changed(val) => { root.update-emotion(idx, val); }
+                                        }
+                                        Text {
+                                            width: 36px;
+                                            text: Math.round(item.value * 100) + "%";
+                                            color: Theme.text-secondary;
+                                            font-size: 11.5px;
+                                            font-family: Theme.mono-font;
+                                            vertical-alignment: center;
+                                        }
+                                        AyaButton {
+                                            min-h: 22px;
+                                            label: "×";
+                                            ghost: true;
+                                            clicked => { root.remove-emotion(idx); }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        AyaInputBox {
+                                            width: 160px;
+                                            box-height: 28px;
+                                            text <=> root.new-emo-key;
+                                            placeholder: "Add emotion key…";
+                                        }
+                                        AyaButton {
+                                            min-h: 28px;
+                                            label: "+ Add";
+                                            clicked => { root.add-emotion(root.new-emo-key); }
+                                        }
+                                    }
+
+                                    Rectangle { height: 1px; background: Theme.border-subtle; }
+
+                                    Text { text: "Physical State (0.0 – 5.0)"; color: Theme.violet; font-size: 12px; font-weight: 600; }
+                                    for item[idx] in root.physical-items: HorizontalLayout {
+                                        spacing: 8px;
+                                        Text {
+                                            width: 105px;
+                                            text: item.key;
+                                            color: Theme.text-primary;
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                        Slider {
+                                            horizontal-stretch: 1;
+                                            minimum: 0.0;
+                                            maximum: 5.0;
+                                            value: item.value;
+                                            changed(val) => { root.update-physical(idx, val); }
+                                        }
+                                        Text {
+                                            width: 36px;
+                                            text: Math.round(item.value * 10) / 10;
+                                            color: Theme.text-secondary;
+                                            font-size: 11.5px;
+                                            font-family: Theme.mono-font;
+                                            vertical-alignment: center;
+                                        }
+                                        AyaButton {
+                                            min-h: 22px;
+                                            label: "×";
+                                            ghost: true;
+                                            clicked => { root.remove-physical(idx); }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        AyaInputBox {
+                                            width: 160px;
+                                            box-height: 28px;
+                                            text <=> root.new-phy-key;
+                                            placeholder: "Add physical key…";
+                                        }
+                                        AyaButton {
+                                            min-h: 28px;
+                                            label: "+ Add";
+                                            clicked => { root.add-physical(root.new-phy-key); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Recent Context & Actions
+                    if root.recent-turns.length > 0 || root.wm-recent-preview != "": VerticalLayout {
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text {
+                                text: "Recent Context & Actions";
+                                color: Theme.text-primary;
+                                font-size: 13.5px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            AyaPillButton {
+                                label: "Raw JSON";
+                                active: root.show-raw-context-json;
+                                tone: Theme.cyan;
+                                clicked => { root.show-raw-context-json = !root.show-raw-context-json; }
+                            }
+                        }
+                        if root.show-raw-context-json: AyaCard {
+                            VerticalLayout {
+                                padding: 12px;
+                                Text {
+                                    text: root.wm-recent-preview;
+                                    color: Theme.text-secondary;
+                                    font-size: 11.5px;
+                                    font-family: Theme.mono-font;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        if !root.show-raw-context-json: VerticalLayout {
+                            spacing: 6px;
+                            for turn in root.recent-turns: AyaCard {
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        AyaBadge {
+                                            text: turn.role;
+                                            tone: turn.role == "user" ? Theme.accent : Theme.cyan;
+                                        }
+                                        if turn.source != "": Text {
+                                            text: turn.source;
+                                            color: Theme.text-secondary;
+                                            font-size: 11.5px;
+                                            vertical-alignment: center;
+                                        }
+                                        if turn.timestamp != "": Text {
+                                            text: turn.timestamp;
+                                            color: Theme.text-muted;
+                                            font-size: 11px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    if turn.content != "": Text {
+                                        text: turn.content;
+                                        color: Theme.text-primary;
+                                        font-size: 12.5px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // SUB-TAB 2: 3D MEMORY GRAPH
+        if root.sub-tab == 2: VerticalLayout {
+            vertical-stretch: 1;
+            padding: 16px;
+            spacing: 10px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                AyaInputBox {
+                    width: 190px;
+                    text <=> root.graph-filter;
+                    placeholder: "Filter nodes…";
+                    edited(t) => { root.graph-filter-changed(t); }
+                }
+                AyaButton {
+                    label: "Reload";
+                    enabled: !root.graph-busy;
+                    clicked => { root.reload-graph(); }
+                }
+                AyaButton {
+                    label: "Rebuild Graph";
+                    enabled: !root.graph-busy;
+                    clicked => { root.rebuild-graph(); }
+                }
+                CheckBox {
+                    text: "Auto-rotate";
+                    checked <=> root.graph-auto-rotate;
+                }
+                AyaButton {
+                    label: "Reset View";
+                    clicked => { root.reset-graph-view(); }
+                }
+                for gf in [
+                    { val: "", lbl: "All", col: Theme.text-primary },
+                    { val: "fact", lbl: "fact", col: Theme.emerald },
+                    { val: "reflection", lbl: "reflection", col: Theme.violet },
+                    { val: "dialogue", lbl: "dialogue", col: Theme.amber },
+                    { val: "episodic", lbl: "episodic", col: Theme.cyan },
+                ]: AyaPillButton {
+                    y: (parent.height - self.height) / 2;
+                    label: gf.lbl;
+                    active: root.graph-type-filter == gf.val;
+                    tone: gf.col;
+                    clicked => { root.set-graph-type-filter(gf.val); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text {
+                    text: root.graph-stats;
+                    color: Theme.text-muted;
+                    font-size: 11.5px;
+                    font-family: Theme.mono-font;
+                    vertical-alignment: center;
+                }
+            }
+
+            if root.has-selected-node: Rectangle {
+                background: Theme.bg-surface-2;
+                border-radius: Theme.radius-lg;
+                border-width: 1px;
+                border-color: Theme.accent.with-alpha(0.65);
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        AyaBadge {
+                            text: root.selected-node-kind;
+                            tone: Theme.cyan;
+                        }
+                        Text {
+                            text: root.selected-node-id;
+                            color: Theme.accent;
+                            font-size: 12px;
+                            font-family: Theme.mono-font;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        AyaButton {
+                            min-h: 24px;
+                            label: "Close";
+                            ghost: true;
+                            clicked => { root.close-graph-node(); }
+                        }
+                    }
+                    Text {
+                        text: root.selected-node-text;
+                        color: Theme.text-primary;
+                        font-size: 12.5px;
+                        wrap: word-wrap;
+                    }
+                    if root.selected-neighbors.length > 0: HorizontalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: "Connected:";
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                        for nb in root.selected-neighbors: AyaPillButton {
+                            height: 22px;
+                            label: nb.label;
+                            tone: Theme.violet;
+                            clicked => { root.select-graph-node(nb.idx); }
+                        }
+                    }
+                }
+            }
+
+            // Interactive 3D Viewport Canvas
+            graph-box := Rectangle {
+                vertical-stretch: 1;
+                background: #06080d;
+                border-radius: Theme.radius-lg;
+                border-width: 1px;
+                border-color: Theme.border-default;
+                clip: true;
+
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.graph-image;
+                    image-fit: fill;
+                }
+
+                graph-ta := TouchArea {
+                    property <length> last-x: 0px;
+                    property <length> last-y: 0px;
+                    property <bool> dragged: false;
+                    mouse-cursor: grab;
+
+                    pointer-event(ev) => {
+                        if ev.kind == PointerEventKind.down {
+                            self.last-x = self.mouse-x;
+                            self.last-y = self.mouse-y;
+                            self.dragged = false;
+                        } else if ev.kind == PointerEventKind.up {
+                            if !self.dragged {
+                                root.graph-click(self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px);
+                            }
+                        }
+                    }
+                    moved => {
+                        if self.pressed {
+                            let dx = (self.mouse-x - self.last-x) / 1px;
+                            let dy = (self.mouse-y - self.last-y) / 1px;
+                            if Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5 {
+                                self.dragged = true;
+                            }
+                            self.last-x = self.mouse-x;
+                            self.last-y = self.mouse-y;
+                            root.graph-drag(dx, dy);
+                        } else {
+                            root.graph-hover(self.mouse-x / 1px, self.mouse-y / 1px, self.width / 1px, self.height / 1px);
+                        }
+                    }
+                    scroll-event(ev) => {
+                        root.graph-zoom(ev.delta-y / 1px);
+                        return accept;
+                    }
+                }
+
+                if root.graph-hover-tip != "": Rectangle {
+                    x: 12px;
+                    y: parent.height - self.height - 12px;
+                    background: Theme.bg-surface-2.with-alpha(0.92);
+                    border-radius: Theme.radius-md;
+                    border-width: 1px;
+                    border-color: Theme.border-bright;
+                    HorizontalLayout {
+                        padding: 8px;
+                        Text {
+                            text: root.graph-hover-tip;
+                            color: Theme.text-primary;
+                            font-size: 11.5px;
+                            max-width: 520px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

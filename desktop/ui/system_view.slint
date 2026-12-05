@@ -1,0 +1,471 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, AyaBadge, AyaButton, AyaCard, AyaInputBox, AyaPillButton, AyaTextArea } from "theme.slint";
+import { GrantUiItem } from "types.slint";
+
+export component SystemView inherits Rectangle {
+    in-out property <int> sub-tab: 0; // 0=General, 1=Voice & Media, 2=Grants & CLI
+    in property <bool> core-online: false;
+    in property <string> core-status: "offline";
+    in property <string> status-error;
+    in property <string> provider;
+    in property <string> model;
+    in property <bool> diary-ok: false;
+    in property <string> vector-backend;
+    in property <string> uptime-str;
+    in property <string> info-json;
+    in-out property <bool> show-raw-info: false;
+
+    in-out property <string> api-url;
+    in-out property <string> api-key;
+    in-out property <string> harness-url;
+    in-out property <bool> show-api-key: false;
+
+    in-out property <string> system-prompt;
+    in property <string> system-prompt-stats;
+    in property <bool> system-prompt-busy: false;
+    in property <string> system-prompt-notice;
+
+    in property <bool> voice-configured: false;
+    in property <string> voice-endpoint;
+    in property <bool> voice-busy: false;
+    in-out property <string> voice-tts-text;
+    in-out property <string> voice-tts-name;
+    in-out property <string> voice-img-prompt;
+    in-out property <string> voice-audio-path;
+    in property <string> voice-output;
+
+    in property <[GrantUiItem]> grants;
+    in property <bool> grants-busy: false;
+    in property <string> grants-error;
+
+    in-out property <string> cli-input;
+    in property <string> cli-output;
+    in property <bool> cli-busy: false;
+
+    callback toggle-sidebar();
+    callback save-and-test();
+    callback load-prompt();
+    callback save-prompt(string);
+    callback speak-tts(string, string);
+    callback generate-image(string);
+    callback transcribe-audio(string);
+    callback refresh-grants();
+    callback run-cli(string);
+    callback clear-cli();
+    callback copy-text(string);
+
+    background: Theme.bg-canvas;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    VerticalLayout {
+        spacing: 0px;
+
+        Rectangle {
+            height: 48px;
+            background: Theme.bg-canvas;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                width: parent.width;
+                background: Theme.border-subtle;
+            }
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 12px;
+
+                Text {
+                    text: "Settings";
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: Theme.bg-surface;
+                    border-width: 1px;
+                    border-color: Theme.border-subtle;
+                    HorizontalLayout {
+                        padding: 2px;
+                        spacing: 2px;
+                        AyaPillButton {
+                            label: "General";
+                            active: root.sub-tab == 0;
+                            tone: Theme.accent;
+                            clicked => { root.sub-tab = 0; }
+                        }
+                        AyaPillButton {
+                            label: "Voice & Media";
+                            active: root.sub-tab == 1;
+                            tone: Theme.accent;
+                            clicked => { root.sub-tab = 1; }
+                        }
+                        AyaPillButton {
+                            label: "Grants & CLI";
+                            active: root.sub-tab == 2;
+                            tone: Theme.accent;
+                            clicked => { root.sub-tab = 2; }
+                        }
+                    }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                AyaBadge {
+                    y: (parent.height - self.height) / 2;
+                    text: root.core-online ? root.core-status : "offline";
+                    tone: root.core-online ? Theme.emerald : Theme.rose;
+                }
+            }
+        }
+
+        sys-scroll := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: sys-scroll.visible-width;
+                padding: 16px;
+                spacing: 12px;
+                alignment: start;
+
+                if root.sub-tab == 0: VerticalLayout {
+                    spacing: 12px;
+                    // Connection Settings & Diagnostics
+                    AyaCard {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Aya Core & Harness Connection";
+                                color: Theme.text-primary;
+                                font-size: 14px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            AyaBadge {
+                                text: root.core-online ? root.core-status : "offline";
+                                tone: root.core-online ? Theme.emerald : Theme.rose;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { width: 68px; text: "Core URL"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                            AyaInputBox { horizontal-stretch: 1; text <=> root.api-url; monospace: true; }
+                            Text { width: 54px; text: "API Key"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                            AyaInputBox { horizontal-stretch: 1; text <=> root.api-key; password: !root.show-api-key; monospace: true; }
+                            AyaButton {
+                                min-h: 34px;
+                                label: root.show-api-key ? "Hide" : "Show";
+                                clicked => { root.show-api-key = !root.show-api-key; }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { width: 68px; text: "Harness"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                            AyaInputBox { horizontal-stretch: 1; text <=> root.harness-url; monospace: true; }
+                            AyaButton {
+                                primary: true;
+                                pill: true;
+                                min-h: 34px;
+                                label: "Save & Test";
+                                clicked => { root.save-and-test(); }
+                            }
+                        }
+
+                        if root.core-online: HorizontalLayout {
+                            spacing: 8px;
+                            AyaBadge { text: "provider: " + root.provider; tone: Theme.cyan; }
+                            AyaBadge { text: "model: " + root.model; tone: Theme.violet; }
+                            AyaBadge {
+                                text: "diary: " + (root.diary-ok ? "ok" : "off") + " (" + root.vector-backend + ")";
+                                tone: root.diary-ok ? Theme.emerald : Theme.rose;
+                            }
+                            AyaBadge { text: "uptime: " + root.uptime-str; tone: Theme.text-secondary; }
+                            if root.info-json != "": AyaPillButton {
+                                label: "Raw /info";
+                                active: root.show-raw-info;
+                                tone: Theme.cyan;
+                                clicked => { root.show-raw-info = !root.show-raw-info; }
+                            }
+                        }
+
+                        if !root.core-online && root.status-error != "": Text {
+                            text: "Offline: " + root.status-error;
+                            color: Theme.rose;
+                            font-size: 12px;
+                        }
+
+                        if root.show-raw-info && root.info-json != "": Rectangle {
+                            height: 150px;
+                            background: Theme.bg-code;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            ScrollView {
+                                VerticalLayout {
+                                    padding: 10px;
+                                    Text {
+                                        text: root.info-json;
+                                        color: Theme.text-secondary;
+                                        font-size: 11.5px;
+                                        font-family: Theme.mono-font;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // System Prompt Editor
+                AyaCard {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "System Prompt (core.md)";
+                                color: Theme.text-primary;
+                                font-size: 14px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            AyaBadge { text: root.system-prompt-stats; tone: Theme.text-secondary; }
+                            AyaButton {
+                                min-h: 28px;
+                                label: "Load";
+                                enabled: !root.system-prompt-busy;
+                                clicked => { root.load-prompt(); }
+                            }
+                            AyaButton {
+                                primary: true;
+                                min-h: 28px;
+                                label: "Save";
+                                enabled: !root.system-prompt-busy;
+                                clicked => { root.save-prompt(root.system-prompt); }
+                            }
+                            if root.system-prompt-notice != "": Text {
+                                text: root.system-prompt-notice;
+                                color: Theme.emerald;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        AyaTextArea {
+                            box-height: 240px;
+                            text <=> root.system-prompt;
+                            placeholder: "System prompt (core.md)…";
+                        }
+                    }
+                }
+                }
+
+                if root.sub-tab == 1: VerticalLayout {
+                    spacing: 12px;
+                    // Voice & Image Lab
+                    AyaCard {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Voice & Image Lab";
+                                color: Theme.text-primary;
+                                font-size: 14px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            AyaBadge {
+                                text: root.voice-configured ? ("endpoint: " + root.voice-endpoint) : "voice not configured";
+                                tone: root.voice-configured ? Theme.emerald : Theme.text-muted;
+                            }
+                            if root.voice-busy: AyaBadge { text: "Processing…"; tone: Theme.cyan; }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            AyaInputBox { horizontal-stretch: 1; text <=> root.voice-tts-text; placeholder: "Text to synthesize (TTS)…"; }
+                            AyaInputBox { width: 120px; text <=> root.voice-tts-name; placeholder: "Voice (opt)"; }
+                            AyaButton {
+                                label: "Speak TTS";
+                                enabled: !root.voice-busy && root.voice-tts-text != "";
+                                clicked => { root.speak-tts(root.voice-tts-text, root.voice-tts-name); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            AyaInputBox { horizontal-stretch: 1; text <=> root.voice-img-prompt; placeholder: "Image generation prompt…"; }
+                            AyaButton {
+                                label: "Generate Image";
+                                enabled: !root.voice-busy && root.voice-img-prompt != "";
+                                clicked => { root.generate-image(root.voice-img-prompt); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            AyaInputBox { horizontal-stretch: 1; text <=> root.voice-audio-path; placeholder: "Local audio path (or drop file onto window)…"; }
+                            AyaButton {
+                                label: "Transcribe";
+                                enabled: !root.voice-busy && root.voice-audio-path != "";
+                                clicked => { root.transcribe-audio(root.voice-audio-path); }
+                            }
+                        }
+                        if root.voice-output != "": Rectangle {
+                            background: Theme.bg-surface-2;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 8px;
+                                Text {
+                                    text: root.voice-output;
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                                AyaButton {
+                                    min-h: 24px;
+                                    label: "Copy";
+                                    ghost: true;
+                                    clicked => { root.copy-text(root.voice-output); }
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+
+                if root.sub-tab == 2: VerticalLayout {
+                    spacing: 12px;
+                    // Harness Permission Grants
+                    AyaCard {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Harness Permission Grants";
+                                color: Theme.text-primary;
+                                font-size: 14px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            AyaBadge { text: root.grants.length; tone: Theme.text-secondary; }
+                            AyaButton {
+                                min-h: 28px;
+                                label: "Refresh";
+                                enabled: !root.grants-busy;
+                                clicked => { root.refresh-grants(); }
+                            }
+                        }
+                        if root.grants-error != "": Text {
+                            text: root.grants-error;
+                            color: Theme.text-muted;
+                            font-size: 12px;
+                        }
+                        if root.grants-error == "" && root.grants.length == 0: Text {
+                            text: "No persistent Harness grants recorded.";
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                        }
+                        for g in root.grants: Rectangle {
+                            background: Theme.bg-surface-2;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            HorizontalLayout {
+                                padding: 8px;
+                                spacing: 6px;
+                                AyaBadge { text: g.tool; tone: Theme.cyan; }
+                                if g.capability != "": AyaBadge { text: g.capability; tone: Theme.violet; }
+                                if g.scope != "": AyaBadge { text: g.scope; tone: Theme.emerald; }
+                                if g.pattern != "": Text { text: g.pattern; color: Theme.text-secondary; font-size: 12px; font-family: Theme.mono-font; vertical-alignment: center; }
+                                if g.id != "": Text { text: g.id; color: Theme.text-muted; font-size: 11px; font-family: Theme.mono-font; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                }
+
+                // Core CLI Console
+                AyaCard {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: "Aya Core CLI (/dashboard/command)";
+                                color: Theme.text-primary;
+                                font-size: 14px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            for quick in ["/help", "/status", "/allowlist", "/media"]: AyaPillButton {
+                                height: 24px;
+                                label: quick;
+                                tone: Theme.cyan;
+                                enabled: !root.cli-busy;
+                                clicked => { root.run-cli(quick); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            AyaInputBox {
+                                horizontal-stretch: 1;
+                                monospace: true;
+                                text <=> root.cli-input;
+                                placeholder: "/help, /status, /model <id>, /tool <task>, /media <path>";
+                                accepted => { root.run-cli(root.cli-input); }
+                            }
+                            AyaButton {
+                                primary: true;
+                                label: "Run";
+                                enabled: !root.cli-busy && root.cli-input != "";
+                                clicked => { root.run-cli(root.cli-input); }
+                            }
+                        }
+                        Rectangle {
+                            height: 200px;
+                            background: Theme.bg-code;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            VerticalLayout {
+                                padding: 8px;
+                                spacing: 6px;
+                                HorizontalLayout {
+                                    Text { text: "Output"; color: Theme.text-muted; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
+                                    AyaButton { min-h: 22px; label: "Copy"; ghost: true; clicked => { root.copy-text(root.cli-output); } }
+                                    AyaButton { min-h: 22px; label: "Clear"; ghost: true; clicked => { root.clear-cli(); } }
+                                }
+                                ScrollView {
+                                    vertical-stretch: 1;
+                                    Text {
+                                        text: root.cli-output;
+                                        color: Theme.text-primary;
+                                        font-size: 12px;
+                                        font-family: Theme.mono-font;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,1066 @@
+import { ScrollView, TextEdit } from "std-widgets.slint";
+import { Theme, AyaBadge, AyaButton, AyaIconButton, AyaPillButton, AyaSelect } from "theme.slint";
+import {
+    ArchMarkIcon, SparkIcon, SendIcon, ShieldIcon, PlusIcon,
+    MonitorIcon, FolderIcon, GitBranchIcon, MicIcon, ChevronDownIcon,
+    CopyIcon, CheckIcon, StopIcon, EditIcon, TrashIcon, RefreshIcon, VolumeIcon
+} from "icons.slint";
+import { ChatMsgItem, MdBlock, PermissionItem } from "types.slint";
+
+component MarkdownBlockView inherits VerticalLayout {
+    in property <MdBlock> block;
+    in property <int> msg-idx;
+    in property <int> block-idx;
+    callback copy-code(int, int, string);
+
+    spacing: 5px;
+
+    if root.block.kind == "h1": Text {
+        text: root.block.text;
+        color: Theme.text-primary;
+        font-size: 18px;
+        font-weight: 700;
+        wrap: word-wrap;
+    }
+
+    if root.block.kind == "h2": Text {
+        text: root.block.text;
+        color: Theme.text-primary;
+        font-size: 15.5px;
+        font-weight: 700;
+        wrap: word-wrap;
+    }
+
+    if root.block.kind == "h3": Text {
+        text: root.block.text;
+        color: Theme.text-primary;
+        font-size: 14px;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+
+    if root.block.kind == "p": Text {
+        text: root.block.text;
+        color: Theme.text-primary;
+        font-size: 13.5px;
+        wrap: word-wrap;
+    }
+
+    if root.block.kind == "bullet": HorizontalLayout {
+        spacing: 9px;
+        padding-left: 6px;
+        Text {
+            text: "•";
+            color: Theme.accent;
+            font-size: 13.5px;
+        }
+        Text {
+            text: root.block.text;
+            color: Theme.text-primary;
+            font-size: 13.5px;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+    }
+
+    if root.block.kind == "num": HorizontalLayout {
+        spacing: 9px;
+        padding-left: 6px;
+        Text {
+            text: root.block.prefix + ".";
+            color: Theme.accent;
+            font-size: 12.5px;
+            font-family: Theme.mono-font;
+        }
+        Text {
+            text: root.block.text;
+            color: Theme.text-primary;
+            font-size: 13.5px;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+    }
+
+    if root.block.kind == "hr": Rectangle {
+        height: 1px;
+        background: Theme.border-subtle;
+    }
+
+    if root.block.kind == "quote": Rectangle {
+        background: Theme.bg-surface;
+        border-radius: Theme.radius-md;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+        HorizontalLayout {
+            padding: 11px;
+            spacing: 10px;
+            Rectangle {
+                width: 3px;
+                border-radius: 1.5px;
+                background: Theme.accent;
+            }
+            Text {
+                text: root.block.text;
+                color: Theme.text-secondary;
+                font-size: 13px;
+                font-italic: true;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+
+    if root.block.kind == "code": Rectangle {
+        background: Theme.bg-code;
+        border-radius: Theme.radius-md;
+        border-width: 1px;
+        border-color: Theme.border-default;
+        clip: true;
+
+        VerticalLayout {
+            Rectangle {
+                height: 32px;
+                background: Theme.bg-surface;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 10px;
+                    Text {
+                        text: root.block.lang == "" ? "code" : root.block.lang;
+                        color: Theme.text-secondary;
+                        font-size: 11px;
+                        font-family: Theme.mono-font;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        height: 22px;
+                        horizontal-stretch: 0;
+                        border-radius: 11px;
+                        background: cpy-ta.has-hover ? Theme.bg-surface-3 : Theme.bg-surface-2;
+                        border-width: 1px;
+                        border-color: root.block.copied ? Theme.emerald.with-alpha(0.6) : Theme.border-subtle;
+                        animate background { duration: 110ms; easing: ease-out; }
+                        cpy-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.copy-code(root.msg-idx, root.block-idx, root.block.text);
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-left: 9px;
+                            padding-right: 9px;
+                            spacing: 5px;
+                            if root.block.copied: CheckIcon {
+                                y: (parent.height - self.height) / 2;
+                                icon-size: 10px;
+                                icon-color: Theme.emerald;
+                            }
+                            if !root.block.copied: CopyIcon {
+                                y: (parent.height - self.height) / 2;
+                                icon-size: 10px;
+                                icon-color: Theme.text-secondary;
+                            }
+                            Text {
+                                text: root.block.copied ? "Copied" : "Copy";
+                                color: root.block.copied ? Theme.emerald : Theme.text-secondary;
+                                font-size: 10.5px;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.border-subtle; }
+            HorizontalLayout {
+                padding: 12px;
+                Text {
+                    text: root.block.text;
+                    color: Theme.text-primary;
+                    font-size: 12.5px;
+                    font-family: Theme.mono-font;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
+
+component ContextChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> show-dot: false;
+    in property <color> dot-color: Theme.emerald;
+    in property <int> icon-kind: 0; // 0=monitor, 1=folder, 2=branch
+    in property <color> icon-color: Theme.text-secondary;
+    callback clicked();
+
+    height: 24px;
+    horizontal-stretch: 0;
+    border-radius: 12px;
+    background: chip-ta.has-hover ? Theme.bg-surface-2 : transparent;
+    animate background { duration: 110ms; easing: ease-out; }
+
+    chip-ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 7px;
+        spacing: 5px;
+        if root.show-dot: Rectangle {
+            width: 5px;
+            height: 5px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 2.5px;
+            background: root.dot-color;
+        }
+        if root.icon-kind == 0: MonitorIcon {
+            y: (parent.height - self.height) / 2;
+            icon-size: 11px;
+            icon-color: root.icon-color;
+        }
+        if root.icon-kind == 1: FolderIcon {
+            y: (parent.height - self.height) / 2;
+            icon-size: 11px;
+            icon-color: root.icon-color;
+        }
+        if root.icon-kind == 2: GitBranchIcon {
+            y: (parent.height - self.height) / 2;
+            icon-size: 11px;
+            icon-color: root.icon-color;
+        }
+        Text {
+            text: root.label;
+            color: chip-ta.has-hover ? Theme.text-primary : Theme.text-secondary;
+            font-size: 11.5px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+        ChevronDownIcon {
+            y: (parent.height - self.height) / 2;
+            icon-size: 10px;
+            icon-color: Theme.text-muted;
+        }
+    }
+}
+
+export component ChatView inherits Rectangle {
+    in property <string> session-title: "New chat";
+    in property <int> msg-count: 0;
+    in property <bool> confirm-clear: false;
+    in property <bool> exported-recent: false;
+    in property <bool> stream-mode: false;
+    in property <[string]> model-choices;
+    in-out property <int> selected-model-idx: 0;
+    in property <bool> core-online: false;
+    in property <string> api-url;
+    in property <string> status-error;
+    in property <bool> voice-configured: false;
+    in property <string> greeting-name;
+    in property <string> repo-label: "Aya";
+    in property <string> branch-label: "master";
+
+    in property <[ChatMsgItem]> messages;
+    in property <[MdBlock]> streaming-blocks;
+    in property <string> streaming-raw;
+    in property <bool> chat-busy: false;
+    in property <string> chat-error;
+    in property <[PermissionItem]> pending-permissions;
+
+    in-out property <string> draft;
+    in-out property <string> edit-msg-buf;
+    in-out property <bool> actions-open: false;
+
+    callback set-stream-mode(bool);
+    callback model-changed(int);
+    callback export-markdown();
+    callback request-clear();
+    callback confirm-clear-chat();
+    callback cancel-clear-chat();
+    callback retry-connection();
+    callback open-system();
+    callback open-harness();
+    callback send-prompt(string);
+    callback cancel-chat();
+    callback copy-message(int, string);
+    callback copy-code-block(int, int, string);
+    callback start-edit-message(int, string);
+    callback commit-edit-message(int, string);
+    callback cancel-edit-message();
+    callback delete-message(int);
+    callback retry-last();
+    callback speak-message(string);
+    callback dismiss-error();
+    callback decide-permission(string, string, string);
+
+    background: Theme.bg-canvas;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    changed msg-count => {
+        feed-scroll.content-y = min(0px, feed-scroll.visible-height - feed-scroll.content-height);
+    }
+    changed streaming-raw => {
+        feed-scroll.content-y = min(0px, feed-scroll.visible-height - feed-scroll.content-height);
+    }
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // Quiet Minimal Chat Header (visible when conversation has messages or running)
+        if root.msg-count > 0 || root.chat-busy: Rectangle {
+            height: 44px;
+            background: Theme.bg-canvas;
+            Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.border-subtle; }
+
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 8px;
+
+                Text {
+                    text: root.session-title;
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                AyaButton {
+                    min-h: 28px;
+                    pill: true;
+                    label: root.exported-recent ? "Exported" : "Export MD";
+                    ghost: true;
+                    clicked => { root.export-markdown(); }
+                }
+
+                if !root.confirm-clear: AyaButton {
+                    min-h: 28px;
+                    pill: true;
+                    label: "Clear";
+                    ghost: true;
+                    clicked => { root.request-clear(); }
+                }
+                if root.confirm-clear: HorizontalLayout {
+                    spacing: 6px;
+                    AyaButton { min-h: 28px; pill: true; label: "Confirm"; danger: true; clicked => { root.confirm-clear-chat(); } }
+                    AyaButton { min-h: 28px; pill: true; label: "Cancel"; ghost: true; clicked => { root.cancel-clear-chat(); } }
+                }
+            }
+        }
+
+        // Main Canvas Content
+        Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
+
+            // Quiet Offline Alert Bar (only if offline)
+            if !root.core-online: HorizontalLayout {
+                y: 14px;
+                width: parent.width;
+                padding-left: 20px;
+                padding-right: 20px;
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                Rectangle {
+                    max-width: 680px;
+                    min-width: 300px;
+                    horizontal-stretch: 1000;
+                    height: 38px;
+                    border-radius: Theme.radius-md;
+                    background: Theme.bg-amber-soft;
+                    border-width: 1px;
+                    border-color: Theme.amber.with-alpha(0.45);
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        Text {
+                            text: "Aya core offline (" + root.api-url + ")";
+                            color: Theme.amber;
+                            font-size: 12px;
+                            font-weight: 500;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        AyaButton { min-h: 26px; pill: true; label: "Retry"; ghost: true; clicked => { root.retry-connection(); } }
+                        AyaButton { min-h: 26px; pill: true; label: "Settings"; ghost: true; clicked => { root.open-system(); } }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+            }
+
+            // PURE MINIMAL ANTIGRAVITY EMPTY STATE (centered watermark + single greeting)
+            if root.messages.length == 0 && !root.chat-busy: VerticalLayout {
+                width: parent.width;
+                height: parent.height;
+                alignment: center;
+                spacing: 18px;
+
+                HorizontalLayout {
+                    alignment: center;
+                    ArchMarkIcon {
+                        icon-size: 52px;
+                        icon-color: Theme.hero-gradient;
+                    }
+                }
+
+                Text {
+                    text: root.greeting-name == ""
+                        ? "Good to see you. What's next?"
+                        : "Good to see you, " + root.greeting-name + ". What's next?";
+                    color: #e2e6ef;
+                    font-size: 21px;
+                    font-weight: 500;
+                    horizontal-alignment: center;
+                }
+            }
+
+            // Active Conversation Feed (centered responsive max-width 740px)
+            feed-scroll := ScrollView {
+                visible: root.messages.length > 0 || root.chat-busy;
+                width: parent.width;
+                height: parent.height;
+
+                VerticalLayout {
+                    width: feed-scroll.visible-width;
+                    padding-top: 22px;
+                    padding-bottom: 22px;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    spacing: 18px;
+                    alignment: start;
+
+                    for m in root.messages: HorizontalLayout {
+                        Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                        VerticalLayout {
+                            max-width: 740px;
+                            min-width: 280px;
+                            horizontal-stretch: 1000;
+                            spacing: 0px;
+
+                            if m.is-user: HorizontalLayout {
+                                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                                Rectangle {
+                                    max-width: 580px;
+                                    min-width: 140px;
+                                    horizontal-stretch: 0;
+                                    background: Theme.bg-user-bubble;
+                                    border-radius: 18px;
+                                    border-width: 1px;
+                                    border-color: Theme.border-default;
+
+                                    VerticalLayout {
+                                        padding-left: 15px;
+                                        padding-right: 13px;
+                                        padding-top: 11px;
+                                        padding-bottom: 9px;
+                                        spacing: 6px;
+
+                                        if !m.editing: Text {
+                                            text: m.content;
+                                            color: Theme.text-primary;
+                                            font-size: 13.5px;
+                                            wrap: word-wrap;
+                                        }
+
+                                        if !m.editing: HorizontalLayout {
+                                            spacing: 4px;
+                                            if m.clock != "": Text {
+                                                text: m.clock;
+                                                color: Theme.text-muted;
+                                                font-size: 10.5px;
+                                                vertical-alignment: center;
+                                            }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            AyaIconButton {
+                                                size: 22px;
+                                                active: m.copied;
+                                                clicked => { root.copy-message(m.idx, m.content); }
+                                                if m.copied: CheckIcon {
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
+                                                    icon-size: 11px;
+                                                    icon-color: Theme.emerald;
+                                                }
+                                                if !m.copied: CopyIcon {
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
+                                                    icon-size: 11px;
+                                                    icon-color: Theme.text-muted;
+                                                }
+                                            }
+                                            if !root.chat-busy: AyaIconButton {
+                                                size: 22px;
+                                                clicked => { root.start-edit-message(m.idx, m.content); }
+                                                EditIcon {
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
+                                                    icon-size: 11px;
+                                                    icon-color: Theme.text-muted;
+                                                }
+                                            }
+                                            if !root.chat-busy: AyaIconButton {
+                                                size: 22px;
+                                                danger: true;
+                                                clicked => { root.delete-message(m.idx); }
+                                                TrashIcon {
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
+                                                    icon-size: 11px;
+                                                    icon-color: Theme.text-muted;
+                                                }
+                                            }
+                                        }
+
+                                        if m.editing: VerticalLayout {
+                                            spacing: 8px;
+                                            Rectangle {
+                                                height: 76px;
+                                                background: Theme.bg-code;
+                                                border-radius: Theme.radius-md;
+                                                border-width: 1.5px;
+                                                border-color: Theme.border-focus;
+                                                FocusScope {
+                                                    width: 100%;
+                                                    height: 100%;
+                                                    capture-key-pressed(ev) => {
+                                                        if ev.text == Key.Escape {
+                                                            root.cancel-edit-message();
+                                                            return accept;
+                                                        }
+                                                        if ev.modifiers.control && ev.text == Key.Return {
+                                                            root.commit-edit-message(m.idx, root.edit-msg-buf);
+                                                            return accept;
+                                                        }
+                                                        return reject;
+                                                    }
+                                                    TextEdit {
+                                                        text <=> root.edit-msg-buf;
+                                                        font-size: 13px;
+                                                        width: parent.width - 8px;
+                                                        height: parent.height - 8px;
+                                                        x: 4px;
+                                                        y: 4px;
+                                                    }
+                                                }
+                                            }
+                                            HorizontalLayout {
+                                                spacing: 6px;
+                                                AyaButton { primary: true; pill: true; min-h: 28px; label: "Save & Resend"; clicked => { root.commit-edit-message(m.idx, root.edit-msg-buf); } }
+                                                AyaButton { pill: true; min-h: 28px; label: "Cancel"; ghost: true; clicked => { root.cancel-edit-message(); } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if !m.is-user: VerticalLayout {
+                                padding-top: 2px;
+                                padding-bottom: 2px;
+                                spacing: 8px;
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Rectangle {
+                                        width: 22px;
+                                        height: 22px;
+                                        horizontal-stretch: 0;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: 11px;
+                                        background: Theme.bg-primary-container;
+                                        SparkIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 11px;
+                                            icon-color: Theme.accent;
+                                        }
+                                    }
+                                    Text { text: "Aya"; color: Theme.text-primary; font-size: 12.5px; font-weight: 600; vertical-alignment: center; }
+                                    if m.model != "": Text {
+                                        text: m.model;
+                                        color: Theme.text-muted;
+                                        font-size: 11px;
+                                        vertical-alignment: center;
+                                    }
+                                    if m.clock != "": Text { text: m.clock; color: Theme.text-muted; font-size: 10.5px; vertical-alignment: center; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    if m.can-retry && !root.chat-busy: AyaIconButton {
+                                        size: 24px;
+                                        clicked => { root.retry-last(); }
+                                        RefreshIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 11.5px;
+                                            icon-color: Theme.text-muted;
+                                        }
+                                    }
+                                    if root.voice-configured: AyaIconButton {
+                                        size: 24px;
+                                        clicked => { root.speak-message(m.content); }
+                                        VolumeIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 12px;
+                                            icon-color: Theme.text-muted;
+                                        }
+                                    }
+                                    AyaIconButton {
+                                        size: 24px;
+                                        active: m.copied;
+                                        clicked => { root.copy-message(m.idx, m.content); }
+                                        if m.copied: CheckIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 11.5px;
+                                            icon-color: Theme.emerald;
+                                        }
+                                        if !m.copied: CopyIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 11.5px;
+                                            icon-color: Theme.text-muted;
+                                        }
+                                    }
+                                    if !root.chat-busy: AyaIconButton {
+                                        size: 24px;
+                                        danger: true;
+                                        clicked => { root.delete-message(m.idx); }
+                                        TrashIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 11.5px;
+                                            icon-color: Theme.text-muted;
+                                        }
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    padding-left: 30px;
+                                    spacing: 8px;
+                                    for blk[bidx] in m.blocks: MarkdownBlockView {
+                                        block: blk;
+                                        msg-idx: m.idx;
+                                        block-idx: bidx;
+                                        copy-code(mi, bi, code) => { root.copy-code-block(mi, bi, code); }
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                    }
+
+                    if root.chat-busy: HorizontalLayout {
+                        Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                        VerticalLayout {
+                            max-width: 740px;
+                            min-width: 280px;
+                            horizontal-stretch: 1000;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Rectangle {
+                                    width: 22px;
+                                    height: 22px;
+                                    horizontal-stretch: 0;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 11px;
+                                    background: Theme.bg-primary-container;
+                                    SparkIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon-size: 11px;
+                                        icon-color: Theme.accent;
+                                    }
+                                }
+                                Text {
+                                    text: root.streaming-raw == "" ? "Thinking…" : "Aya · streaming";
+                                    color: Theme.accent;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            if root.streaming-raw != "": VerticalLayout {
+                                padding-left: 30px;
+                                spacing: 8px;
+                                for blk[bidx] in root.streaming-blocks: MarkdownBlockView {
+                                    block: blk;
+                                    msg-idx: -1;
+                                    block-idx: bidx;
+                                    copy-code(mi, bi, code) => { root.copy-code-block(mi, bi, code); }
+                                }
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                    }
+                }
+            }
+        }
+
+        // Bottom Centered Floating Composer Dock (Antigravity 2-Tier MD3 Capsule)
+        VerticalLayout {
+            padding-bottom: 18px;
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 8px;
+
+            // Pending Harness Permission Cards (centered)
+            for perm in root.pending-permissions: HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                Rectangle {
+                    max-width: 680px;
+                    min-width: 300px;
+                    horizontal-stretch: 1000;
+                    background: Theme.bg-amber-soft;
+                    border-radius: Theme.radius-lg;
+                    border-width: 1px;
+                    border-color: Theme.amber.with-alpha(0.5);
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 7px;
+                            ShieldIcon { y: (parent.height - self.height) / 2; icon-size: 14px; icon-color: Theme.amber; }
+                            Text { text: perm.tool; color: Theme.amber; font-size: 12.5px; font-weight: 600; vertical-alignment: center; }
+                            AyaBadge { text: perm.capability; tone: Theme.text-secondary; }
+                            Text { text: perm.run-id; color: Theme.text-muted; font-size: 11px; font-family: Theme.mono-font; vertical-alignment: center; }
+                        }
+                        if perm.reason != "": Text { text: perm.reason; color: Theme.text-secondary; font-size: 12px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            AyaButton { min-h: 28px; pill: true; label: "Allow once"; primary: true; clicked => { root.decide-permission(perm.permission-id, "allow", "once"); } }
+                            AyaButton { min-h: 28px; pill: true; label: "Session"; tonal: true; clicked => { root.decide-permission(perm.permission-id, "allow", "session"); } }
+                            AyaButton { min-h: 28px; pill: true; label: "Always"; clicked => { root.decide-permission(perm.permission-id, "allow", "always"); } }
+                            AyaButton { min-h: 28px; pill: true; label: "Deny"; danger: true; clicked => { root.decide-permission(perm.permission-id, "deny", "once"); } }
+                            AyaButton { min-h: 28px; pill: true; label: "Break"; danger: true; clicked => { root.decide-permission(perm.permission-id, "break", "once"); } }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+            }
+
+            // Error Alert
+            if root.chat-error != "": HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                Rectangle {
+                    max-width: 680px;
+                    min-width: 300px;
+                    horizontal-stretch: 1000;
+                    background: Theme.bg-danger-soft;
+                    border-radius: Theme.radius-md;
+                    border-width: 1px;
+                    border-color: Theme.rose.with-alpha(0.5);
+                    HorizontalLayout {
+                        padding: 10px;
+                        spacing: 8px;
+                        Text { text: "Error: " + root.chat-error; color: Theme.rose; font-size: 12px; wrap: word-wrap; horizontal-stretch: 1; }
+                        AyaButton { min-h: 24px; pill: true; label: "Dismiss"; ghost: true; clicked => { root.dismiss-error(); } }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+            }
+
+            // Quick Actions Strip (toggled by '+' button in composer)
+            if root.actions-open: HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                Rectangle {
+                    max-width: 680px;
+                    min-width: 300px;
+                    horizontal-stretch: 1000;
+                    background: Theme.bg-surface-2;
+                    border-radius: 14px;
+                    border-width: 1px;
+                    border-color: Theme.border-default;
+                    HorizontalLayout {
+                        padding: 6px;
+                        spacing: 4px;
+                        for cmd in ["/new", "/clear", "/diary", "/working", "/graph", "/telegram", "/system", "/code"]: AyaPillButton {
+                            height: 26px;
+                            label: cmd;
+                            tone: Theme.accent;
+                            clicked => {
+                                root.actions-open = false;
+                                root.send-prompt(cmd);
+                            }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+            }
+
+            // Centered Floating Composer Shell (Context Strip + MD3 Capsule)
+            HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                Rectangle {
+                    max-width: 680px;
+                    min-width: 320px;
+                    horizontal-stretch: 1000;
+                    background: Theme.bg-surface;
+                    border-radius: Theme.radius-xl;
+                    border-width: composer-in.has-focus ? 1.5px : 1px;
+                    border-color: composer-in.has-focus ? Theme.border-focus : Theme.border-default;
+                    drop-shadow-blur: 24px;
+                    drop-shadow-color: #00000066;
+                    drop-shadow-offset-y: 8px;
+                    animate border-color { duration: 120ms; easing: ease-out; }
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        // Top Context Pill Bar (Aya Core · Repo · Branch)
+                        Rectangle {
+                            height: 34px;
+                            background: transparent;
+                            Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.border-subtle; }
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 6px;
+                                alignment: start;
+
+                                ContextChip {
+                                    y: (parent.height - self.height) / 2;
+                                    label: root.core-online ? "This Computer" : "Offline";
+                                    icon-kind: 0;
+                                    show-dot: true;
+                                    dot-color: root.core-online ? Theme.emerald : Theme.amber;
+                                    icon-color: root.core-online ? Theme.text-secondary : Theme.amber;
+                                    clicked => { root.open-system(); }
+                                }
+
+                                ContextChip {
+                                    y: (parent.height - self.height) / 2;
+                                    label: root.repo-label;
+                                    icon-kind: 1;
+                                    icon-color: Theme.text-muted;
+                                    clicked => { root.open-harness(); }
+                                }
+
+                                ContextChip {
+                                    y: (parent.height - self.height) / 2;
+                                    label: root.branch-label == "" ? "main" : root.branch-label;
+                                    icon-kind: 2;
+                                    icon-color: Theme.text-muted;
+                                    clicked => { root.open-harness(); }
+                                }
+                            }
+                        }
+
+                        // Textarea + Bottom Controls
+                        VerticalLayout {
+                            padding-left: 14px;
+                            padding-right: 12px;
+                            padding-top: 10px;
+                            padding-bottom: 10px;
+                            spacing: 8px;
+
+                            Rectangle {
+                                min-height: 46px;
+                                max-height: 136px;
+                                background: transparent;
+                                FocusScope {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    capture-key-pressed(ev) => {
+                                        if ev.text == Key.Escape && root.actions-open {
+                                            root.actions-open = false;
+                                            return accept;
+                                        }
+                                        if ev.text == Key.Return && !ev.modifiers.shift && !ev.modifiers.control {
+                                            if !root.chat-busy && root.draft != "" {
+                                                root.send-prompt(root.draft);
+                                                root.draft = "";
+                                            }
+                                            return accept;
+                                        }
+                                        return reject;
+                                    }
+                                    composer-in := TextEdit {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        text <=> root.draft;
+                                        font-size: 13px;
+                                        wrap: word-wrap;
+                                        enabled: !root.chat-busy;
+                                    }
+                                }
+                                if root.draft == "": Text {
+                                    x: 6px;
+                                    y: 6px;
+                                    text: "Ask anything, @ to mention, / for actions";
+                                    color: Theme.text-muted;
+                                    font-size: 13px;
+                                }
+                            }
+
+                            // Composer Footer Row (+ · Model ... Mode · Mic · Send CTA)
+                            HorizontalLayout {
+                                spacing: 6px;
+
+                                // '+' Slash Actions Button
+                                Rectangle {
+                                    width: 28px;
+                                    height: 28px;
+                                    horizontal-stretch: 0;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 14px;
+                                    background: root.actions-open ? Theme.bg-primary-container
+                                        : (plus-ta.has-hover ? Theme.bg-surface-3 : transparent);
+                                    animate background { duration: 110ms; easing: ease-out; }
+                                    plus-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.actions-open = !root.actions-open; }
+                                    }
+                                    PlusIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon-size: 13px;
+                                        icon-color: root.actions-open ? Theme.accent : Theme.text-secondary;
+                                    }
+                                }
+
+                                AyaSelect {
+                                    y: (parent.height - self.height) / 2;
+                                    width: 196px;
+                                    min-h: 28px;
+                                    quiet: true;
+                                    open-upwards: true;
+                                    menu-width: 250px;
+                                    model: root.model-choices;
+                                    current-index <=> root.selected-model-idx;
+                                    selected(idx) => { root.model-changed(idx); }
+                                }
+
+                                Rectangle { horizontal-stretch: 1; }
+
+                                // Mode Toggle (Tools vs Stream)
+                                Rectangle {
+                                    height: 28px;
+                                    horizontal-stretch: 0;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 14px;
+                                    background: root.stream-mode ? Theme.cyan.with-alpha(0.12)
+                                        : (mode-ta.has-hover ? Theme.bg-surface-2 : transparent);
+                                    border-width: 1px;
+                                    border-color: root.stream-mode ? Theme.cyan.with-alpha(0.35)
+                                        : (mode-ta.has-hover ? Theme.border-subtle : transparent);
+                                    animate background { duration: 110ms; easing: ease-out; }
+                                    mode-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.set-stream-mode(!root.stream-mode); }
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 5px;
+                                        SparkIcon {
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 10px;
+                                            icon-color: root.stream-mode ? Theme.cyan : Theme.text-muted;
+                                        }
+                                        Text {
+                                            text: root.stream-mode ? "Stream" : "Tools";
+                                            color: root.stream-mode ? Theme.cyan : Theme.text-secondary;
+                                            font-size: 11.5px;
+                                            font-weight: 500;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+
+                                // Voice / Mic shortcut
+                                Rectangle {
+                                    width: 28px;
+                                    height: 28px;
+                                    horizontal-stretch: 0;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 14px;
+                                    background: mic-ta.has-hover ? Theme.bg-surface-2 : transparent;
+                                    animate background { duration: 110ms; easing: ease-out; }
+                                    mic-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.open-system(); }
+                                    }
+                                    MicIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon-size: 13px;
+                                        icon-color: root.voice-configured ? Theme.text-secondary : Theme.text-muted;
+                                    }
+                                }
+
+                                // Crisp MD3 White Circular Send CTA (or Stop while running)
+                                if root.chat-busy: Rectangle {
+                                    height: 30px;
+                                    horizontal-stretch: 0;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 15px;
+                                    background: stop-ta.has-hover ? Theme.rose.with-alpha(0.24) : Theme.rose.with-alpha(0.14);
+                                    border-width: 1px;
+                                    border-color: Theme.rose.with-alpha(0.5);
+                                    stop-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.cancel-chat(); }
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 11px;
+                                        padding-right: 11px;
+                                        spacing: 5px;
+                                        StopIcon {
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 10px;
+                                            icon-color: Theme.rose;
+                                        }
+                                        Text {
+                                            text: "Stop";
+                                            color: Theme.rose;
+                                            font-size: 11.5px;
+                                            font-weight: 600;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                                if !root.chat-busy: Rectangle {
+                                    width: 30px;
+                                    height: 30px;
+                                    horizontal-stretch: 0;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 15px;
+                                    background: root.draft != ""
+                                        ? (send-ta.has-hover ? Theme.primary-hover : Theme.primary-fill)
+                                        : Theme.bg-surface-3;
+                                    animate background { duration: 110ms; easing: ease-out; }
+                                    send-ta := TouchArea {
+                                        enabled: root.draft != "";
+                                        mouse-cursor: root.draft != "" ? pointer : default;
+                                        clicked => {
+                                            root.send-prompt(root.draft);
+                                            root.draft = "";
+                                        }
+                                    }
+                                    SendIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon-size: 13px;
+                                        icon-color: root.draft != "" ? Theme.text-on-primary : Theme.text-muted;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+            }
+        }
+    }
+}

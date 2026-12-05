@@ -1,0 +1,622 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, AyaBadge, AyaButton, AyaCard, AyaInputBox, AyaPillButton, AyaSelect, AyaTextArea } from "theme.slint";
+import { CodeIcon } from "icons.slint";
+import { HarnessDiffFile, HarnessFeedItem, HarnessRunItem } from "types.slint";
+
+export component HarnessView inherits Rectangle {
+    in property <bool> harness-online: false;
+    in property <string> harness-url;
+    in property <string> repo-branch;
+    in property <string> repo-path;
+    in-out property <int> sub-tab: 0; // 0=Agent Chat, 1=Git Diff, 2=Files, 3=Terminal
+
+    in property <[HarnessRunItem]> runs;
+    in property <string> selected-run-id;
+    in property <string> selected-run-status;
+    in property <[HarnessFeedItem]> feed;
+    in property <bool> run-active: false;
+    in property <bool> busy: false;
+    in property <string> error;
+
+    in-out property <string> task-draft;
+    in-out property <int> mode-idx: 0; // 0=Direct, 1=Multi-agent
+    in-out property <int> perm-idx: 0; // 0=Auto-edit, 1=Ask each, 2=Full auto, 3=via Aya
+
+    // Git Diff
+    in property <[HarnessDiffFile]> diff-files;
+    in property <string> diff-text;
+
+    // Files
+    in-out property <string> file-query;
+    in property <[string]> file-results;
+    in property <string> opened-file-path;
+    in property <string> opened-file-content;
+
+    // Terminal
+    in-out property <string> term-cmd;
+    in-out property <string> term-workdir;
+    in property <string> term-output;
+
+    callback toggle-sidebar();
+    callback refresh-harness();
+    callback new-run();
+    callback select-run(string);
+    callback send-task(string, int, int);
+    callback break-run(string);
+    callback switch-sub-tab(int);
+    callback accept-diff(string);
+    callback reject-diff(string);
+    callback accept-all-diff();
+    callback search-files(string);
+    callback open-file(string);
+    callback run-terminal(string, string);
+    callback clear-terminal();
+
+    background: Theme.bg-canvas;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // Top Bar with MD3 Segmented Tabs
+        Rectangle {
+            height: 48px;
+            background: Theme.bg-canvas;
+            Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.border-subtle; }
+
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 8px;
+
+                CodeIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon-size: 14px;
+                    icon-color: Theme.text-secondary;
+                }
+
+                Text {
+                    text: "Code Harness";
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+
+                AyaBadge {
+                    y: (parent.height - self.height) / 2;
+                    text: root.harness-online ? "Connected" : "Offline";
+                    tone: root.harness-online ? Theme.emerald : Theme.rose;
+                }
+
+                if root.repo-branch != "": AyaBadge {
+                    y: (parent.height - self.height) / 2;
+                    text: root.repo-branch;
+                    tone: Theme.violet;
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: Theme.bg-surface;
+                    border-width: 1px;
+                    border-color: Theme.border-subtle;
+                    HorizontalLayout {
+                        padding: 2px;
+                        spacing: 2px;
+                        AyaPillButton {
+                            label: "Agent";
+                            active: root.sub-tab == 0;
+                            tone: Theme.accent;
+                            clicked => { root.switch-sub-tab(0); }
+                        }
+                        AyaPillButton {
+                            label: "Diff (" + root.diff-files.length + ")";
+                            active: root.sub-tab == 1;
+                            tone: Theme.amber;
+                            clicked => { root.switch-sub-tab(1); }
+                        }
+                        AyaPillButton {
+                            label: "Files";
+                            active: root.sub-tab == 2;
+                            tone: Theme.cyan;
+                            clicked => { root.switch-sub-tab(2); }
+                        }
+                        AyaPillButton {
+                            label: "Terminal";
+                            active: root.sub-tab == 3;
+                            tone: Theme.emerald;
+                            clicked => { root.switch-sub-tab(3); }
+                        }
+                    }
+                }
+
+                AyaButton {
+                    y: (parent.height - self.height) / 2;
+                    min-h: 30px;
+                    pill: true;
+                    label: "Refresh";
+                    clicked => { root.refresh-harness(); }
+                }
+            }
+        }
+
+        if root.error != "": Rectangle {
+            background: Theme.bg-danger-soft;
+            border-width: 1px;
+            border-color: Theme.rose.with-alpha(0.6);
+            HorizontalLayout {
+                padding: 8px;
+                Text { text: root.error; color: Theme.rose; font-size: 12px; wrap: word-wrap; }
+            }
+        }
+
+        // Body Split: Runs List + Active Sub-Tab
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 0px;
+
+            // Left Runs List
+            Rectangle {
+                width: 240px;
+                background: Theme.bg-shell;
+                Rectangle { x: parent.width - 1px; width: 1px; height: parent.height; background: Theme.border-subtle; }
+
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        Text {
+                            text: "HARNESS RUNS";
+                            color: Theme.text-muted;
+                            font-size: 10px;
+                            font-weight: 700;
+                            letter-spacing: 1.1px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        AyaButton {
+                            min-h: 26px;
+                            primary: true;
+                            label: "+ Run";
+                            clicked => { root.new-run(); }
+                        }
+                    }
+
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            spacing: 4px;
+                            alignment: start;
+                            if root.runs.length == 0: Text {
+                                text: root.harness-online ? "No runs yet." : "Connect aya-harness at " + root.harness-url;
+                                color: Theme.text-muted;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                            for r in root.runs: Rectangle {
+                                min-height: 46px;
+                                border-radius: Theme.radius-md;
+                                background: r.active ? Theme.bg-surface-2 : (rta.has-hover ? Theme.bg-surface : transparent);
+                                border-width: 1px;
+                                border-color: r.active ? Theme.cyan.with-alpha(0.6) : Theme.border-subtle;
+                                rta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.select-run(r.id); }
+                                }
+                                VerticalLayout {
+                                    padding: 8px;
+                                    spacing: 3px;
+                                    Text {
+                                        text: r.task;
+                                        color: Theme.text-primary;
+                                        font-size: 12px;
+                                        font-weight: r.active ? 600 : 400;
+                                        overflow: elide;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Text {
+                                            text: r.status;
+                                            color: r.status == "done" ? Theme.emerald
+                                                : r.status == "running" ? Theme.cyan
+                                                : r.status == "failed" ? Theme.rose : Theme.amber;
+                                            font-size: 10.5px;
+                                            font-weight: 600;
+                                        }
+                                        Rectangle { horizontal-stretch: 1; }
+                                        Text {
+                                            text: r.age;
+                                            color: Theme.text-muted;
+                                            font-size: 10.5px;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right Workspace Pane
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.bg-canvas;
+
+                // Sub-tab 0: Agent Chat
+                if root.sub-tab == 0: VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+
+                    if root.selected-run-id != "": HorizontalLayout {
+                        spacing: 8px;
+                        AyaBadge {
+                            text: root.selected-run-status;
+                            tone: root.selected-run-status == "done" ? Theme.emerald
+                                : root.selected-run-status == "running" ? Theme.cyan : Theme.amber;
+                        }
+                        Text {
+                            text: root.selected-run-id;
+                            color: Theme.text-muted;
+                            font-size: 11.5px;
+                            font-family: Theme.mono-font;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if root.run-active: HorizontalLayout {
+                            spacing: 6px;
+                            AyaButton {
+                                min-h: 28px;
+                                label: "Break Step";
+                                clicked => { root.break-run("after_step"); }
+                            }
+                            AyaButton {
+                                min-h: 28px;
+                                label: "Stop";
+                                danger: true;
+                                clicked => { root.break-run("instant"); }
+                            }
+                        }
+                    }
+
+                    feed-scroll := ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            width: feed-scroll.visible-width;
+                            spacing: 8px;
+                            alignment: start;
+
+                            if root.selected-run-id == "": AyaCard {
+                                VerticalLayout {
+                                    padding: 20px;
+                                    spacing: 8px;
+                                    Text {
+                                        text: "Aya Coding Agent (aya-harness)";
+                                        color: Theme.text-primary;
+                                        font-size: 18px;
+                                        font-weight: 700;
+                                    }
+                                    Text {
+                                        text: "Repo: " + (root.repo-path == "" ? "(waiting for harness)" : root.repo-path);
+                                        color: Theme.text-secondary;
+                                        font-size: 12.5px;
+                                        font-family: Theme.mono-font;
+                                    }
+                                    Text {
+                                        text: "Launch a coding run below to inspect files, edit code, run tests, and review git diffs natively.";
+                                        color: Theme.text-muted;
+                                        font-size: 12.5px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+
+                            for item in root.feed: AyaCard {
+                                accent-border: item.tone == "ok" ? Theme.emerald.with-alpha(0.45)
+                                    : item.tone == "err" ? Theme.rose.with-alpha(0.55)
+                                    : item.tone == "warn" ? Theme.amber.with-alpha(0.55)
+                                    : item.tone == "info" ? Theme.cyan.with-alpha(0.45)
+                                    : Theme.border-subtle;
+                                VerticalLayout {
+                                    padding: 11px;
+                                    spacing: 5px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        AyaBadge {
+                                            text: item.title;
+                                            tone: item.tone == "ok" ? Theme.emerald
+                                                : item.tone == "err" ? Theme.rose
+                                                : item.tone == "warn" ? Theme.amber : Theme.cyan;
+                                        }
+                                        Text {
+                                            text: item.meta;
+                                            color: Theme.text-muted;
+                                            font-size: 11px;
+                                            font-family: Theme.mono-font;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    if item.body != "": Text {
+                                        text: item.body;
+                                        color: Theme.text-primary;
+                                        font-size: 12.5px;
+                                        font-family: item.kind == "tool" ? Theme.mono-font : "";
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Run Composer
+                    AyaCard {
+                        accent-border: Theme.border-default;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 10px;
+                            FocusScope {
+                                capture-key-pressed(ev) => {
+                                    if ev.text == Key.Return && !ev.modifiers.shift {
+                                        if !root.busy && !root.run-active && root.task-draft != "" {
+                                            root.send-task(root.task-draft, root.mode-idx, root.perm-idx);
+                                            root.task-draft = "";
+                                        }
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                                AyaTextArea {
+                                    box-height: 68px;
+                                    text <=> root.task-draft;
+                                    enabled: !root.run-active;
+                                    placeholder: root.selected-run-id == "" ? "Describe a coding task for aya-harness…" : "Send follow-up instruction…";
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                if root.selected-run-id == "": AyaSelect {
+                                    width: 136px;
+                                    min-h: 32px;
+                                    open-upwards: true;
+                                    menu-width: 160px;
+                                    model: ["Direct", "Multi-agent"];
+                                    current-index <=> root.mode-idx;
+                                }
+                                AyaSelect {
+                                    width: 128px;
+                                    min-h: 32px;
+                                    open-upwards: true;
+                                    menu-width: 150px;
+                                    model: ["Auto-edit", "Ask each", "Full auto", "via Aya"];
+                                    current-index <=> root.perm-idx;
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                AyaButton {
+                                    primary: true;
+                                    pill: true;
+                                    label: root.selected-run-id == "" ? "Start Run" : "Send";
+                                    enabled: !root.busy && !root.run-active && root.task-draft != "";
+                                    clicked => {
+                                        root.send-task(root.task-draft, root.mode-idx, root.perm-idx);
+                                        root.task-draft = "";
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Sub-tab 1: Git Diff
+                if root.sub-tab == 1: VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: "Working Tree Changes (" + root.diff-files.length + ")";
+                            color: Theme.text-primary;
+                            font-size: 13.5px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if root.diff-files.length > 0: AyaButton {
+                            primary: true;
+                            min-h: 28px;
+                            label: "Accept All";
+                            clicked => { root.accept-all-diff(); }
+                        }
+                    }
+                    for df in root.diff-files: AyaCard {
+                        HorizontalLayout {
+                            padding: 9px;
+                            spacing: 8px;
+                            AyaBadge { text: df.status; tone: Theme.amber; }
+                            Text {
+                                text: df.path;
+                                color: Theme.text-primary;
+                                font-size: 12px;
+                                font-family: Theme.mono-font;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            AyaButton {
+                                min-h: 24px;
+                                label: "Accept";
+                                clicked => { root.accept-diff(df.path); }
+                            }
+                            AyaButton {
+                                min-h: 24px;
+                                danger: true;
+                                label: df.confirm-reject ? "Confirm Reject" : "Reject";
+                                clicked => { root.reject-diff(df.path); }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: Theme.bg-code;
+                        border-radius: Theme.radius-md;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        ScrollView {
+                            VerticalLayout {
+                                padding: 10px;
+                                Text {
+                                    text: root.diff-text == "" ? "No unstaged diff." : root.diff-text;
+                                    color: Theme.text-secondary;
+                                    font-size: 12px;
+                                    font-family: Theme.mono-font;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Sub-tab 2: Repo Files
+                if root.sub-tab == 2: VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        AyaInputBox {
+                            horizontal-stretch: 1;
+                            text <=> root.file-query;
+                            placeholder: "Search repository files…";
+                            accepted => { root.search-files(root.file-query); }
+                        }
+                        AyaButton {
+                            primary: true;
+                            label: "Search";
+                            clicked => { root.search-files(root.file-query); }
+                        }
+                    }
+                    HorizontalLayout {
+                        vertical-stretch: 1;
+                        spacing: 10px;
+                        AyaCard {
+                            width: 260px;
+                            ScrollView {
+                                VerticalLayout {
+                                    padding: 8px;
+                                    spacing: 3px;
+                                    alignment: start;
+                                    for fp in root.file-results: Rectangle {
+                                        height: 28px;
+                                        border-radius: 6px;
+                                        background: fp == root.opened-file-path ? Theme.bg-surface-3 : (fta.has-hover ? Theme.bg-surface-2 : transparent);
+                                        fta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.open-file(fp); }
+                                        }
+                                        HorizontalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 8px;
+                                            Text {
+                                                text: fp;
+                                                color: fp == root.opened-file-path ? Theme.cyan : Theme.text-secondary;
+                                                font-size: 11.5px;
+                                                font-family: Theme.mono-font;
+                                                overflow: elide;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        AyaCard {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 6px;
+                                if root.opened-file-path != "": Text {
+                                    text: root.opened-file-path;
+                                    color: Theme.cyan;
+                                    font-size: 12px;
+                                    font-family: Theme.mono-font;
+                                    font-weight: 700;
+                                }
+                                Rectangle {
+                                    vertical-stretch: 1;
+                                    background: Theme.bg-code;
+                                    border-radius: Theme.radius-md;
+                                    ScrollView {
+                                        VerticalLayout {
+                                            padding: 10px;
+                                            Text {
+                                                text: root.opened-file-content == "" ? "Select a file from the list to inspect." : root.opened-file-content;
+                                                color: Theme.text-primary;
+                                                font-size: 12px;
+                                                font-family: Theme.mono-font;
+                                                wrap: word-wrap;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Sub-tab 3: Harness Terminal
+                if root.sub-tab == 3: VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        AyaInputBox {
+                            width: 150px;
+                            monospace: true;
+                            text <=> root.term-workdir;
+                            placeholder: "cwd (optional)";
+                        }
+                        AyaInputBox {
+                            horizontal-stretch: 1;
+                            monospace: true;
+                            text <=> root.term-cmd;
+                            placeholder: "Shell command in /repo…";
+                            accepted => { root.run-terminal(root.term-cmd, root.term-workdir); }
+                        }
+                        AyaButton {
+                            primary: true;
+                            label: "Run";
+                            enabled: !root.busy && root.term-cmd != "";
+                            clicked => { root.run-terminal(root.term-cmd, root.term-workdir); }
+                        }
+                        AyaButton {
+                            label: "Clear";
+                            clicked => { root.clear-terminal(); }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: Theme.bg-code;
+                        border-radius: Theme.radius-md;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        ScrollView {
+                            VerticalLayout {
+                                padding: 12px;
+                                Text {
+                                    text: root.term-output == "" ? "Run shell commands inside /repo via aya-harness." : root.term-output;
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    font-family: Theme.mono-font;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,8 @@
+Phase,Milestone,Core Deliverables,Status
+Phase 1,Foundation,"Config manager, exceptions, state, working memory",done
+Phase 2,Provider proxy & API gateway,".env provider, adapters (OpenAI/Anthropic/Ollama/vLLM/Zen), OpenAI-compatible routes",done
+Phase 3,Inference routing,"Capability routing, key rotation, model failover, settings API",done
+Phase 4,Memory,"Diary storage + hybrid retrieval, Gemini embeddings, Qdrant index with local fallback, sleep consolidation",done
+Phase 5,Telegram,"TDLib user client, batching replies, owner commands, persistent control store, proactive polling",done
+Phase 6,Operations,"Health/info endpoints, vector status + rebuild, pytest suite, docker-compose Qdrant",done
+Phase 7,Next,"Streaming tool calls end-to-end, per-chat memory scoping, dashboard UI",planned

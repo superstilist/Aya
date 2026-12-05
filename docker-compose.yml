@@ -1,0 +1,193 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: aya-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  sandbox:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.sandbox
+    image: aya-sandbox:latest
+    container_name: aya-sandbox
+    restart: unless-stopped
+    environment:
+      AYA_SANDBOX_TOKEN: ${AYA_SANDBOX_TOKEN:-}
+    volumes:
+      - ./data/aya_env:/sandbox
+      - .:/repo:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  router:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.tools
+    image: aya-tools:latest
+    container_name: aya-router
+    restart: unless-stopped
+    command: ["9router", "--host", "0.0.0.0", "--port", "20128", "--no-browser", "--log", "--skip-update"]
+    volumes:
+      # Dedicated router data for this Compose stack. It is independent from
+      # the host 9Router installation, so the two never share a database.
+      - ./data/9router:/root/.9router
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:20128/v1/models || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  harness:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.harness
+    image: aya-harness:latest
+    container_name: aya-harness
+    restart: unless-stopped
+    environment:
+      AYA_HARNESS_TOKEN: ${AYA_HARNESS_TOKEN:-}
+      AYA_ROUTER_URL: ${DOCKER_ENDPOINT:-http://router:20128/v1}
+      AYA_ROUTER_API_KEY: ${AYA_ROUTER_API_KEY:-}
+      AYA_HARNESS_DATA: /harness/data
+      AYA_REPO_DIR: /repo
+      # Stage 6: harness asks Aya before restricted actions.
+      AYA_HARNESS_PERMISSIONS_ENABLED: ${AYA_HARNESS_PERMISSIONS_ENABLED:-false}
+      AYA_HARNESS_AYA_URL: ${AYA_HARNESS_AYA_URL:-http://aya:8081}
+      AYA_HARNESS_CALLBACK_SECRET: ${AYA_HARNESS_CALLBACK_SECRET:-}
+      AYA_HARNESS_CALLBACK_SECRET_PREVIOUS: ${AYA_HARNESS_CALLBACK_SECRET_PREVIOUS:-}
+      AYA_HARNESS_CALLBACK_TIMEOUT_SECS: ${AYA_HARNESS_CALLBACK_TIMEOUT_SECS:-300}
+      AYA_HARNESS_CALLBACK_MAX_ATTEMPTS: ${AYA_HARNESS_CALLBACK_MAX_ATTEMPTS:-2}
+      AYA_HARNESS_CALLBACK_RATE_PER_MIN: ${AYA_HARNESS_CALLBACK_RATE_PER_MIN:-30}
+      # Stage 8: built web UI is baked into the image; override only for local dev.
+      AYA_HARNESS_WEB_DIR: ${AYA_HARNESS_WEB_DIR:-/harness/web/dist}
+      AYA_HARNESS_MAX_STEPS: ${AYA_HARNESS_MAX_STEPS:-0}
+      AYA_MODEL_CODE: ${AYA_MODEL_CODE:-codex}
+      # Isolated sandbox container for untrusted code/scripts outside /repo.
+      AYA_SANDBOX_URL: ${AYA_SANDBOX_URL:-http://sandbox:8090}
+      AYA_SANDBOX_TOKEN: ${AYA_SANDBOX_TOKEN:-}
+    volumes:
+      - ./data/harness:/harness/data
+      - .:/repo:rw
+    ports:
+      - "8091:8091"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8091/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  aya:
+    build: .
+    container_name: aya
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      ENDPOINT: ${DOCKER_ENDPOINT:-http://router:20128/v1}
+      VOICE_ENDPOINT: ${DOCKER_VOICE_ENDPOINT:-http://host.docker.internal:2048/v1}
+      API_KEY: ${API_KEY:-}
+      NINEROUTER_API_KEY: ${NINEROUTER_API_KEY:-}
+      EMBEDDING_ENDPOINT: ${DOCKER_EMBEDDING_ENDPOINT:-http://router:20128/v1}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: aya_diary
+      NINEROUTER_URL: ${NINEROUTER_URL:-http://router:20128}
+      AYA_SERVER_HOST: 0.0.0.0
+      AYA_SANDBOX_URL: ${AYA_SANDBOX_URL:-http://sandbox:8090}
+      AYA_SANDBOX_TOKEN: ${AYA_SANDBOX_TOKEN:-}
+      AYA_HARNESS_URL: ${DOCKER_HARNESS_URL:-http://harness:8091}
+      AYA_HARNESS_TOKEN: ${AYA_HARNESS_TOKEN:-}
+      AYA_HARNESS_TIMEOUT: ${AYA_HARNESS_TIMEOUT:-30}
+      AYA_HARNESS_FALLBACK_ENABLED: ${AYA_HARNESS_FALLBACK_ENABLED:-true}
+      # Stage 6: the same secret signs and verifies the permission callback.
+      AYA_HARNESS_PERMISSIONS_ENABLED: ${AYA_HARNESS_PERMISSIONS_ENABLED:-false}
+      AYA_HARNESS_CALLBACK_SECRET: ${AYA_HARNESS_CALLBACK_SECRET:-}
+      AYA_HARNESS_CALLBACK_SECRET_PREVIOUS: ${AYA_HARNESS_CALLBACK_SECRET_PREVIOUS:-}
+      AYA_HARNESS_PERMISSION_TIMEOUT: ${AYA_HARNESS_PERMISSION_TIMEOUT:-300}
+      # Isolated Telegram service (aya-telegram container).
+      AYA_TELEGRAM_URL: ${DOCKER_TELEGRAM_URL:-http://aya-telegram:8083}
+      AYA_TELEGRAM_TOKEN: ${AYA_TELEGRAM_TOKEN:-}
+      # Real Chrome/Edge on the host, driven through host_bridge.py.
+      AYA_HOST_BRIDGE_URL: ${AYA_HOST_BRIDGE_URL:-http://host.docker.internal:9334}
+      AYA_HOST_BRIDGE_TOKEN: ${AYA_HOST_BRIDGE_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./data:/app/data
+      - ./.env:/app/.env
+      - ./config.toml:/app/config.toml
+    stdin_open: true
+    tty: true
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      router:
+        condition: service_healthy
+      harness:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  aya-telegram:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.telegram
+    image: aya-telegram:latest
+    container_name: aya-telegram
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      AYA_TELEGRAM_HOST: 0.0.0.0
+      AYA_TELEGRAM_PORT: "8083"
+      AYA_API_URL: ${DOCKER_AYA_API_URL:-http://aya:8081}
+      AYA_TELEGRAM_TOKEN: ${AYA_TELEGRAM_TOKEN:-}
+      ENDPOINT: ${DOCKER_ENDPOINT:-http://router:20128/v1}
+      VOICE_ENDPOINT: ${DOCKER_VOICE_ENDPOINT:-http://host.docker.internal:2048/v1}
+      EMBEDDING_ENDPOINT: ${DOCKER_EMBEDDING_ENDPOINT:-http://router:20128/v1}
+      QDRANT_URL: http://qdrant:6333
+      API_KEY: ${API_KEY:-}
+      NINEROUTER_API_KEY: ${NINEROUTER_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./sessions:/app/sessions
+      - ./data:/app/data
+      - ./.env:/app/.env
+      - ./config.toml:/app/config.toml
+    stdin_open: true
+    tty: true
+    depends_on:
+      aya:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8083/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s

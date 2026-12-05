@@ -1,0 +1,65 @@
+[server]
+host = "127.0.0.1"
+port = 8081
+
+[proactive]
+enabled = true
+idle_minutes = 30.0
+cooldown_minutes = 30.0
+memory_flush_minutes = 10.0
+agent_mode = true
+agent_max_steps = 50
+
+[system]
+prompts_dir = "aya/prompts"
+
+[models]
+enabled = true
+agent_control = true
+big = "codex"
+small = "gemini/gemini-3.5-flash-lite"
+code = "mistral/codestral-latest"
+vision = "gemini/gemini-3.5-flash-lite"
+fallback = "codex"
+
+[voice]
+endpoint = "http://127.0.0.1:2048/v1"
+live_model = "gemini-4-live"
+live_fallback = "gemini-3.8-live"
+image_model = "gemini-3.1-flash-lite-image"
+tts_model = "gemini-3.8-flash-tts"
+transcribe_model = "gemini-3.5-transcribe"
+
+[current_memory]
+# Current memory: last 30 messages, at most this many hours old.
+history_hours = 1
+
+[instant_memory]
+# Instant memory: last N Telegram turns rendered as an OpenAI chat template,
+# bounded by a conservative token estimate.
+max_messages = 60
+max_tokens = 140000
+
+[memory]
+qdrant_url = "http://qdrant:6333"
+qdrant_collection = "aya_diary"
+qdrant_api_key = ""
+embedding_endpoint = ""
+embedding_model = "gemini/gemini-embedding-2-preview"
+embedding_api_key = ""
+
+[telegram]
+enabled = true
+owner_id = 7987358570
+allowed_users = []
+allow_groups = true
+inline_enabled = false
+smart_wait_seconds = 3
+proactive_enabled = true
+proactive_interval_seconds = 300
+proactive_min_gap_minutes = 90
+proactive_global_gap_seconds = 60
+proactive_daily_limit = 6
+# Upper bound on Telegram bubbles per reply. Aya chooses where to break with
+# `//n`; this only stops a runaway split. Raise it if she needs more.
+max_bubbles = 6

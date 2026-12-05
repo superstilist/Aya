@@ -1,0 +1,21 @@
+FROM mcr.microsoft.com/playwright/python:v1.48.0-jammy
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    AYA_SANDBOX_DIR=/sandbox \
+    AYA_SANDBOX_HOST=0.0.0.0 \
+    AYA_SANDBOX_PORT=8090 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+RUN pip install --no-cache-dir playwright==1.48.0 \
+  && mkdir -p /opt/sandbox /sandbox \
+  && chown -R pwuser:pwuser /opt/sandbox /sandbox
+
+COPY aya/sandbox.py /opt/sandbox/sandbox.py
+
+USER pwuser
+WORKDIR /sandbox
+
+EXPOSE 8090
+
+CMD ["python", "/opt/sandbox/sandbox.py"]

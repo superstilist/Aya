@@ -1,0 +1,322 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, AyaBadge, AyaButton, AyaCard, AyaIconButton, AyaInputBox } from "theme.slint";
+import { TrashIcon } from "icons.slint";
+
+export component TelegramView inherits Rectangle {
+    in property <bool> tg-busy: false;
+    in-out property <string> tg-mute-minutes: "60";
+    in-out property <string> tg-target-input;
+    in property <[string]> tg-allowlist;
+    in-out property <string> tg-code-input;
+    in-out property <string> tg-pass-input;
+    in property <string> tg-output: "Ready.";
+    in-out property <string> tg-instant-target: "owner";
+    in property <string> tg-instant-output;
+
+    callback toggle-sidebar();
+    callback sync-allowlist();
+    callback run-tg-cmd(string);
+    callback allow-target(string);
+    callback deny-target(string);
+    callback mute-minutes(string);
+    callback submit-code(string);
+    callback submit-pass(string);
+    callback copy-text(string);
+    callback load-instant(string);
+    callback clear-instant(string);
+
+    background: Theme.bg-canvas;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    VerticalLayout {
+        spacing: 0px;
+
+        Rectangle {
+            height: 48px;
+            background: Theme.bg-canvas;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                width: parent.width;
+                background: Theme.border-subtle;
+            }
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 10px;
+
+                Text {
+                    text: "Telegram Bridge";
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                if root.tg-busy: AyaBadge {
+                    y: (parent.height - self.height) / 2;
+                    text: "Syncing…";
+                    tone: Theme.cyan;
+                }
+
+                AyaButton {
+                    min-h: 30px;
+                    pill: true;
+                    tonal: true;
+                    label: "Sync Allowlist";
+                    enabled: !root.tg-busy;
+                    clicked => { root.sync-allowlist(); }
+                }
+            }
+        }
+
+        tg-scroll := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: tg-scroll.visible-width;
+                padding: 16px;
+                spacing: 12px;
+                alignment: start;
+
+                HorizontalLayout {
+                    spacing: 12px;
+
+                    AyaCard {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+                            Text {
+                                text: "Auto-Reply & Allowlist";
+                                color: Theme.text-primary;
+                                font-size: 14px;
+                                font-weight: 700;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text { width: 78px; text: "Auto-reply"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                                AyaButton { min-h: 26px; pill: true; label: "On"; enabled: !root.tg-busy; clicked => { root.run-tg-cmd("/auto on"); } }
+                                AyaButton { min-h: 26px; pill: true; label: "Off"; ghost: true; enabled: !root.tg-busy; clicked => { root.run-tg-cmd("/auto off"); } }
+                                Rectangle { width: 8px; }
+                                Text { width: 66px; text: "Proactive"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                                AyaButton { min-h: 26px; pill: true; label: "On"; enabled: !root.tg-busy; clicked => { root.run-tg-cmd("/proactive on"); } }
+                                AyaButton { min-h: 26px; pill: true; label: "Off"; ghost: true; enabled: !root.tg-busy; clicked => { root.run-tg-cmd("/proactive off"); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text { width: 78px; text: "Groups"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                                AyaButton { min-h: 26px; pill: true; label: "On"; enabled: !root.tg-busy; clicked => { root.run-tg-cmd("/groups on"); } }
+                                AyaButton { min-h: 26px; pill: true; label: "Off"; ghost: true; enabled: !root.tg-busy; clicked => { root.run-tg-cmd("/groups off"); } }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: "Mute (m)"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                                AyaInputBox {
+                                    width: 60px;
+                                    box-height: 28px;
+                                    text <=> root.tg-mute-minutes;
+                                    accepted => { root.mute-minutes(root.tg-mute-minutes); }
+                                }
+                                AyaButton { min-h: 26px; pill: true; label: "Mute"; enabled: !root.tg-busy; clicked => { root.mute-minutes(root.tg-mute-minutes); } }
+                                AyaButton { min-h: 26px; pill: true; label: "Unmute"; ghost: true; enabled: !root.tg-busy; clicked => { root.run-tg-cmd("/unmute"); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                AyaInputBox {
+                                    horizontal-stretch: 1;
+                                    text <=> root.tg-target-input;
+                                    placeholder: "id or @username";
+                                    accepted => { root.allow-target(root.tg-target-input); }
+                                }
+                                AyaButton {
+                                    primary: true;
+                                    label: "Allow";
+                                    enabled: !root.tg-busy && root.tg-target-input != "";
+                                    clicked => { root.allow-target(root.tg-target-input); }
+                                }
+                                AyaButton {
+                                    danger: true;
+                                    label: "Deny";
+                                    enabled: !root.tg-busy && root.tg-target-input != "";
+                                    clicked => { root.deny-target(root.tg-target-input); }
+                                }
+                            }
+                            if root.tg-allowlist.length > 0: HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Allowed:"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; }
+                                for item in root.tg-allowlist: HorizontalLayout {
+                                    spacing: 3px;
+                                    AyaBadge { text: item; tone: Theme.emerald; }
+                                    AyaIconButton {
+                                        size: 20px;
+                                        danger: true;
+                                        clicked => { root.run-tg-cmd("/deny " + item); }
+                                        TrashIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            icon-size: 10px;
+                                            icon-color: Theme.text-muted;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AyaCard {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+                            Text {
+                                text: "TDLib Login Credentials";
+                                color: Theme.text-primary;
+                                font-size: 14px;
+                                font-weight: 700;
+                            }
+                            Text {
+                                text: "Submit one-time login code or 2FA password to aya-telegram.";
+                                color: Theme.text-secondary;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                AyaInputBox {
+                                    horizontal-stretch: 1;
+                                    text <=> root.tg-code-input;
+                                    placeholder: "Login code";
+                                    accepted => { root.submit-code(root.tg-code-input); }
+                                }
+                                AyaButton {
+                                    primary: true;
+                                    label: "Submit Code";
+                                    enabled: !root.tg-busy && root.tg-code-input != "";
+                                    clicked => { root.submit-code(root.tg-code-input); }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                AyaInputBox {
+                                    horizontal-stretch: 1;
+                                    password: true;
+                                    text <=> root.tg-pass-input;
+                                    placeholder: "2FA password";
+                                    accepted => { root.submit-pass(root.tg-pass-input); }
+                                }
+                                AyaButton {
+                                    label: "Submit 2FA";
+                                    enabled: !root.tg-busy && root.tg-pass-input != "";
+                                    clicked => { root.submit-pass(root.tg-pass-input); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Command Output Console
+                AyaCard {
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            Text {
+                                text: "Command Result";
+                                color: Theme.text-secondary;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            AyaButton {
+                                min-h: 24px;
+                                label: "Copy";
+                                ghost: true;
+                                clicked => { root.copy-text(root.tg-output); }
+                            }
+                        }
+                        Rectangle {
+                            height: 130px;
+                            background: Theme.bg-code;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            ScrollView {
+                                VerticalLayout {
+                                    padding: 10px;
+                                    Text {
+                                        text: root.tg-output;
+                                        color: Theme.text-primary;
+                                        font-size: 12px;
+                                        font-family: Theme.mono-font;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Instant Chat Memory
+                AyaCard {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        Text {
+                            text: "Instant Chat Memory";
+                            color: Theme.text-primary;
+                            font-size: 14px;
+                            font-weight: 700;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            AyaInputBox {
+                                width: 210px;
+                                text <=> root.tg-instant-target;
+                                placeholder: "owner or @user";
+                                accepted => { root.load-instant(root.tg-instant-target); }
+                            }
+                            AyaButton {
+                                primary: true;
+                                label: "Load Instant Memory";
+                                enabled: !root.tg-busy;
+                                clicked => { root.load-instant(root.tg-instant-target); }
+                            }
+                            AyaButton {
+                                label: "Clear Cache";
+                                enabled: !root.tg-busy;
+                                clicked => { root.clear-instant(root.tg-instant-target); }
+                            }
+                            if root.tg-instant-output != "": AyaButton {
+                                label: "Copy";
+                                ghost: true;
+                                clicked => { root.copy-text(root.tg-instant-output); }
+                            }
+                        }
+                        if root.tg-instant-output != "": Rectangle {
+                            height: 220px;
+                            background: Theme.bg-code;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            ScrollView {
+                                VerticalLayout {
+                                    padding: 10px;
+                                    Text {
+                                        text: root.tg-instant-output;
+                                        color: Theme.text-primary;
+                                        font-size: 12px;
+                                        font-family: Theme.mono-font;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
